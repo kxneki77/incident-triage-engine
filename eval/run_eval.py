@@ -225,9 +225,15 @@ def summary(results: Sequence[CaseResult]) -> str:
             f"- **{mode}**: root cause {sum(r.root_ok for r in group)}/{len(group)}, "
             f"runbook {sum(r.runbook_ok for r in group)}/{len(group)}, "
             f"citations verbatim {sum(r.citations_ok for r in group)}/{sum(r.citations for r in group)}, "
-            f"schema valid {sum(r.schema_ok for r in group)}/{len(group)}"
+            f"schema valid {sum(r.schema_ok for r in group)}/{len(group)}" + _fallback_note(group)
         )
     return "\n".join(lines) + "\n"
+
+
+def _fallback_note(group: Sequence[CaseResult]) -> str:
+    """How many cases of a Gemini group were decided offline, so the counts above are not read as Gemini's."""
+    fell_back = sum(result.mode.endswith("(fell back to offline)") for result in group)
+    return f" ({fell_back} of {len(group)} fell back to the offline decision)" if fell_back else ""
 
 
 def git_commit(root: Path = REPO_ROOT) -> str:

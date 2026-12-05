@@ -3,11 +3,21 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
-from eval.run_eval import NO_RUNBOOK_CASE, CaseResult, cases, citation_is_verbatim, evaluate, git_commit, main
+from eval.run_eval import (
+    NO_RUNBOOK_CASE,
+    CaseResult,
+    cases,
+    citation_is_verbatim,
+    evaluate,
+    git_commit,
+    main,
+    summary,
+)
 from tests.conftest import RUNBOOK_DIR
 from triage.engine import triage
 
@@ -59,3 +69,11 @@ def test_git_commit_is_read_without_a_subprocess(tmp_path: Path) -> None:
     (git / "HEAD").write_text("b" * 40 + "\n", encoding="utf-8")
     assert git_commit(tmp_path) == "bbbbbbb"
     assert git_commit(tmp_path / "missing") == "unknown"
+
+
+def test_summary_says_how_many_gemini_cases_fell_back(offline: dict[str, CaseResult]) -> None:
+    """A fallback is decided offline, so the Gemini line must not pass its counts off as Gemini's."""
+    first, second = list(offline.values())[:2]
+    line = summary([replace(first, mode="gemini"), replace(second, mode="gemini (fell back to offline)")])
+    assert line.startswith("- **gemini**: ") and line.endswith("(1 of 2 fell back to the offline decision)\n")
+    assert "fell back" not in summary(list(offline.values()))
