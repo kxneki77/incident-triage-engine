@@ -124,16 +124,16 @@ def fence(label: str, data: str) -> str:
     return f"{FENCE_OPEN} name={label}\n{cleaned}\n{FENCE_CLOSE}"
 
 
-# The page and API are same-origin only. No inline script or style, no third-party origins.
-# `frame-ancestors` allows the Hugging Face Space page and its *.hf.space frame; X-Frame-Options is
-# left out because it cannot express that allowance.
+# The page and API are same-origin only. No inline script or style, no third-party origins, and
+# only this origin may frame the page (`frame-ancestors`, plus X-Frame-Options for older browsers).
 SECURITY_HEADERS: dict[str, str] = {
     "Content-Security-Policy": (
         "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-        "connect-src 'self'; frame-ancestors 'self' https://huggingface.co https://*.hf.space; "
+        "connect-src 'self'; frame-ancestors 'self'; "
         "object-src 'none'; base-uri 'none'; form-action 'self'"
     ),
     "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     "Cross-Origin-Opener-Policy": "same-origin",

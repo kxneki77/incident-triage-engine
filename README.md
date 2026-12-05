@@ -128,12 +128,6 @@ API and web page on http://127.0.0.1:8000:
 uv run uvicorn triage.api:create_app --factory
 ```
 
-In a container (offline mode, as user id 1000, port 7860), from the root [`Dockerfile`](Dockerfile); CI builds this image and smoke-tests it:
-
-```bash
-docker build -t incident-triage-engine . && docker run --rm -p 7860:7860 incident-triage-engine
-```
-
 CLI:
 
 ```bash
@@ -161,6 +155,22 @@ uv run pytest --cov
 ```bash
 uv run python -m eval.run_eval --offline
 ```
+
+### Run with Docker
+
+The root [`Dockerfile`](Dockerfile) builds the API and web page on Python 3.12 with the locked dependencies (`uv sync --locked --no-dev`) and runs it as user id 1000 on port 7860. With no key it runs the offline engine; pass `-e GEMINI_API_KEY=...` to enable Gemini. Open http://127.0.0.1:7860 after:
+
+```bash
+docker build -t incident-triage-engine .
+```
+
+```bash
+docker run --rm -p 7860:7860 incident-triage-engine
+```
+
+Behind a reverse proxy the per-client rate limit still sees the real client: the image trusts `X-Forwarded-For` only from private and loopback addresses, so a client cannot reset its limit by sending its own header. The CI job `docker` builds this image on every push and checks `/healthz` (offline mode), the page, `/api/samples`, a sample triage, user id 1000 and that rate-limit rule.
+
+**No live demo is hosted.** A public demo must never carry an API key, so it could only run offline, and the free host planned for it (a Hugging Face Docker Space) now requires a paid plan. Run it locally with Docker or uv as above.
 
 ## API
 
