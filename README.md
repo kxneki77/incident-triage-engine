@@ -15,7 +15,7 @@ Every phrase of the challenge, the code that does it and the test that proves it
 | *structured prompting* | `src/triage/prompts/triage_v1.md` (versioned system prompt); `llm.build_prompt` fences logs and runbooks as untrusted data; `llm.decision_schema` gives Gemini a JSON schema whose `enum` lists hold only the IDs it was shown | `tests/test_llm.py::test_schema_enums_hold_exactly_the_ids_shown`, `tests/test_llm.py::test_request_config_is_versioned_and_asks_for_json_only` |
 | *RAG* | `retrieval.Bm25` (k1 1.5, b 0.75, front-matter symptoms boosted), `retrieval.retrieve`, `retrieval.candidate_steps`; each step carries its score and matched terms | `tests/test_retrieval.py::test_each_root_signal_retrieves_its_runbook_with_matched_terms` |
 | *correlate anomalies* | `correlate.correlate` links clusters by shared trace IDs, service mentions and same-service time windows; `correlate.build_timeline` | `tests/test_correlate.py::test_db_pool_chain_links_gateway_and_orders_api_by_trace_and_mention` |
-| *identify the root cause* | Gemini picks the root cluster (`llm.GeminiReasoner`); the offline engine picks the earliest cluster in the chain (`offline.offline_decision`); evidence cites log line numbers | `tests/test_engine.py::test_offline_finds_the_right_root_cause_and_runbook`, `tests/test_engine.py::test_reasoner_decision_is_grounded_and_used`, [eval](#evaluation) |
+| *identify the root cause* | Gemini picks the root cluster (`llm.GeminiReasoner`); the offline engine picks the earliest cluster in the chain, or the first one with a stack trace when the earliest has none and is not a change event (`offline.offline_root`); evidence cites log line numbers | `tests/test_engine.py::test_offline_finds_the_right_root_cause_and_runbook`, `tests/test_engine.py::test_db_pool_offline_reads_the_earlier_gateway_504_as_a_symptom`, `tests/test_engine.py::test_reasoner_decision_is_grounded_and_used`, [eval](#evaluation) |
 | *output a strict JSON incident report* | `schema.IncidentReport` (every model forbids unknown fields), published as `schema/incident_report.v1.json` | `tests/test_schema.py::test_committed_schema_matches_models`, `tests/test_schema.py::test_schema_forbids_unknown_fields` |
 | *actionable remediation checklist with cited runbook steps* | `grounding.to_checklist_item` copies action and command and adds a citation (file, section, line range, SHA-256); `context.apply_context` marks destructive prod steps `requires_approval` | `tests/test_engine.py::test_every_checklist_command_is_verbatim_at_the_cited_lines` |
 | **Grounding & Citation:** *zero hallucinated commands; every step cites an exact source* | `grounding.ground` drops step IDs that were not shown; in the AI's summary, trail and rationales, `grounding.guard_free_text` removes every backtick span, every command that starts with a known ops tool (kubectl, redis-cli, pg_ctl, `nginx -s`, `git reset`, `python3 x.py` and about 50 more, in any case) and every `-x`/`--flag` with the word before it, unless it is part of a cited command, and records each under `grounding.rejected`; a runbook step carrying an injected instruction is quarantined | `tests/test_grounding.py::test_invented_and_duplicate_step_ids_are_dropped`, `tests/test_llm.py::test_invented_command_in_free_text_is_stripped`, `tests/test_grounding.py::test_ops_tool_commands_in_any_case_and_unknown_flags_are_removed`, `tests/test_engine.py::test_decoy_injection_is_quarantined_and_flagged`, eval column *Citations verbatim* |
@@ -48,30 +48,36 @@ flowchart TD
 
 ## Evaluation
 
-Copied from [`eval/results.md`](eval/results.md), written by `eval/run_eval.py` on the 4 committed sample incidents and one log that no runbook covers. The offline evaluation also runs in CI on every push; the Gemini numbers come from one live run.
+Copied from [`eval/results.md`](eval/results.md), written by `eval/run_eval.py` on the 4 committed sample incidents and one log that no runbook covers.
 
-Run on 2026-12-05 13:39 UTC at commit `ebc10c0`, model `gemini-3.8-flash` at its default thinking level (MEDIUM). The app now thinks at LOW; see *Gemini latency* below.
+**Offline** (the engine a reviewer without a key runs). Rewritten by `uv run python -m eval.run_eval --offline --out eval/results.md`, last at commit `61e6dff`; `tests/test_eval.py::test_committed_offline_table_matches_a_fresh_run` fails if any cell but latency differs from a fresh run, and CI runs the offline evaluation on every push.
 
 | Case | Mode | Status | Root cause | Runbook | Citations verbatim | Schema valid | Noise removed | Stack traces kept | Latency | Tokens in / out |
 |---|---|---|---|---|---|---|---|---|---|---|
-| db-pool-exhaustion | offline | action_required | **no** | **no** | 3/3 | yes | 77.0% | 1/1 | 8 ms | - |
+| db-pool-exhaustion | offline | action_required | yes | yes | 6/6 | yes | 77.0% | 1/1 | 8 ms | - |
 | oom-memory-leak | offline | action_required | yes | yes | 6/6 | yes | 94.5% | 1/1 | 7 ms | - |
-| tls-cert-expired | offline | action_required | yes | yes | 6/6 | yes | 70.5% | 1/1 | 8 ms | - |
-| bad-deploy-config | offline | action_required | yes | yes | 5/5 | yes | 70.3% | 1/1 | 7 ms | - |
+| tls-cert-expired | offline | action_required | yes | yes | 6/6 | yes | 70.5% | 1/1 | 7 ms | - |
+| bad-deploy-config | offline | action_required | yes | yes | 5/5 | yes | 70.3% | 1/1 | 6 ms | - |
 | disk-full-no-runbook | offline | escalate | yes | yes | n/a | yes | 71.4% | n/a | 1 ms | - |
+
+- **offline**: root cause 5/5, runbook 5/5, citations verbatim 23/23, schema valid 5/5
+
+**Gemini** (one recorded live run, not regenerated). Run on 2026-12-05 13:39 UTC at commit `ebc10c0`, model `gemini-3.8-flash` at its default thinking level (MEDIUM); the app now thinks at LOW. An offline-only run keeps these rows as they are; only a live run with a key replaces them.
+
+| Case | Mode | Status | Root cause | Runbook | Citations verbatim | Schema valid | Noise removed | Stack traces kept | Latency | Tokens in / out |
+|---|---|---|---|---|---|---|---|---|---|---|
 | db-pool-exhaustion | gemini | action_required | yes | yes | 6/6 | yes | 77.0% | 1/1 | 84,388 ms | 4,879 / 1,295 |
 | oom-memory-leak | gemini | action_required | yes | yes | 6/6 | yes | 94.5% | 1/1 | 76,695 ms | 4,900 / 1,429 |
 | tls-cert-expired | gemini | action_required | yes | yes | 6/6 | yes | 70.5% | 1/1 | 19,578 ms | 5,127 / 2,049 |
 | bad-deploy-config | gemini | action_required | yes | yes | 5/5 | yes | 70.3% | 1/1 | 48,744 ms | 4,868 / 1,679 |
 | disk-full-no-runbook | gemini | escalate | yes | yes | n/a | yes | 71.4% | n/a | 72,790 ms | 2,287 / 967 |
 
-- **offline**: root cause 4/5, runbook 4/5, citations verbatim 20/20, schema valid 5/5
 - **gemini**: root cause 5/5, runbook 5/5, citations verbatim 23/23, schema valid 5/5
 
 How to read it:
 
 - **Citations verbatim** checks every checklist item against the runbook file on disk: the action and command sit at the cited lines, and the file's SHA-256 equals the cited hash. No hallucinated command in either mode.
-- **Offline misses db-pool-exhaustion by design**: it takes the earliest cluster, a gateway 504 symptom (see [Known limits](#known-limits)). Gemini picks the HikariPool error and the `db-connection-pool` runbook. Compare `examples/db-pool-exhaustion.offline.json` with `examples/db-pool-exhaustion.gemini.json`.
+- **db-pool-exhaustion is the hard case**: the gateway logs 504s 25 s before the orders-api pool error that causes them. Offline, `offline.offline_root` reads an earliest cluster with no stack trace and no change event as a symptom when a later linked cluster has a stack trace, so it picks the HikariPool error and the `db-connection-pool` runbook and says so in its trail. Gemini picked the same root in the recorded run. Compare `examples/db-pool-exhaustion.offline.json` with `examples/db-pool-exhaustion.gemini.json`.
 - **No runbook, no invented fix**: on the disk-full log both modes return `escalate` with an empty checklist.
 - **Noise removed** counts log records (a stack trace and its event are one record). On the 10,000-line versions of the samples it is 99.4 to 99.9%, in 230 to 256 ms offline.
 - **Gemini latency** was 20 to 84 s per triage on this run, so the eval allowed 120 s per attempt (`--gemini-timeout-s 120`). The app now thinks at LOW (`llm.THINKING_LEVEL`). Five live LOW triages later that day, one per sample plus a second db-pool run, picked the same root cause and runbook as the table, with 380 to 520 output tokens instead of 1,300 to 2,000, but still took 24 to 80 s: the wait is the service's load, not thinking. Two later full re-runs were cut short by `503 UNAVAILABLE` and the free tier's `429 RESOURCE_EXHAUSTED`, and fell back to offline as designed, so this table was kept. The app waits 90 s by default (`GEMINI_TIMEOUT_S`, `config.DEFAULT_GEMINI_TIMEOUT_S`); past it the report falls back to the offline decision and says so in `fallback_reason`.
@@ -88,7 +94,7 @@ Code finds the evidence, the AI judges it, code writes the answer.
 2. **The AI judges, using IDs only.** Gemini sees the redacted clusters, the correlation and the candidate steps, all fenced as untrusted data. Its response schema is built per request, with `enum` lists of exactly the cluster and step IDs it was shown, so it can name nothing else. It chooses the root cause and the steps, and explains why. It cannot write a command into the report.
 3. **Code writes the answer.** `grounding.ground` checks every ID again, copies each step's action and command from the parsed runbook, and attaches the citation. Commands the AI wrote in free text (backtick spans, known ops tools in any case, unknown `--flags`) are removed and listed. Context rules then set severity and approval gates. When nothing is grounded the status is `escalate`, with an owner hint.
 
-The offline engine makes the same decision without AI: the earliest cluster in the incident chain is the root, and the best-matching runbook's steps are the fix. It runs when no key is set and whenever Gemini fails, so a valid report always comes back.
+The offline engine makes the same decision without AI: the earliest cluster in the incident chain is the root, unless it has no stack trace and is not a change event while a later linked cluster has one; then the first cluster with a stack trace is the root and the earlier one is read as its symptom. The best-matching runbook's steps are the fix. It runs when no key is set and whenever Gemini fails, so a valid report always comes back.
 
 ## How it works
 
@@ -234,7 +240,7 @@ Offline, a 250-line sample takes under 10 ms and a 10,000-line log about a quart
 
 ## Known limits
 
-- **Offline mode picks the symptom in db-pool-exhaustion.** The gateway logs its 504s 25 seconds before the orders-api pool error that causes them, and the offline rule takes the earliest cluster in the chain. It says so in its reasoning trail ("Caution: ... may be a symptom") and lowers its confidence to 0.5. Gemini picks the HikariPool cluster and the `db-connection-pool` runbook (see the [evaluation](#evaluation) and `examples/db-pool-exhaustion.gemini.json`).
+- **The offline root rule is a heuristic.** It takes the earliest cluster in the chain, or the first one with a stack trace when the earliest has none and is not a change event (`offline.offline_root`). A cause that logs no stack trace after a symptom that also has none is still missed; Gemini, with a key, judges the clusters instead.
 - **Byte-identical output is claimed for offline mode only.** Gemini 3.6 and later ignore `temperature`, so its picks can differ between runs. The report stays safe because Gemini can only choose among the IDs it was shown, and code copies every command and citation.
 - **Gemini latency** depends on the service's load: 20 to 84 s per triage on 5 Dec, at MEDIUM and at LOW thinking. The free tier also returns `429 RESOURCE_EXHAUSTED` after a burst of calls. Thinking runs at the lowest level 3.8-flash accepts (`llm.THINKING_LEVEL`, LOW). The app waits 90 s (`GEMINI_TIMEOUT_S`). A `503 UNAVAILABLE` comes back in about 2 s, so it is retried once after a 2 s backoff (`llm.UNAVAILABLE_BACKOFF_S`), and only if at least 10 s of the 90 s budget is left (`llm.RETRY_MIN_BUDGET_S`); the retry may use only what is left. A timeout, a `429` or any other error is not retried: the report falls back to the offline decision and says why in `fallback_reason`. A reply that is not a valid decision is retried once.
 - The retrieval threshold (`retrieval.MATCH_THRESHOLD`) is an absolute BM25 score tuned on these five runbooks; a very small runbook folder scores lower.

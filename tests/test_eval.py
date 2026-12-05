@@ -9,13 +9,18 @@ from pathlib import Path
 import pytest
 
 from eval.run_eval import (
+    GEMINI_HEADING,
     NO_RUNBOOK_CASE,
+    RESULTS_FILE,
     CaseResult,
     cases,
     citation_is_verbatim,
     evaluate,
+    gemini_section,
     git_commit,
     main,
+    recorded_gemini_section,
+    results_table,
     summary,
 )
 from tests.conftest import RUNBOOK_DIR
@@ -32,8 +37,37 @@ def test_offline_eval_passes_its_gate_and_writes_results(tmp_path: Path, capsys:
     assert main(["--offline", "--out", str(out)]) == 0
     text = out.read_text(encoding="utf-8")
     assert "| Case | Mode |" in text and "## 10,000-line logs (offline)" in text
-    assert "Model: none (offline only)" in text
-    assert "citations verbatim 20/20, schema valid 5/5" in capsys.readouterr().out
+    assert text.endswith(f"{GEMINI_HEADING}\n\nNo live run is recorded in this file.\n")
+    assert "root cause 5/5, runbook 5/5, citations verbatim 23/23, schema valid 5/5" in capsys.readouterr().out
+
+
+def test_an_offline_run_keeps_the_recorded_gemini_section(tmp_path: Path) -> None:
+    out = tmp_path / "results.md"
+    out.write_text(RESULTS_FILE.read_text(encoding="utf-8"), encoding="utf-8")
+    recorded = recorded_gemini_section(RESULTS_FILE)
+    assert "commit `ebc10c0`" in recorded and "| db-pool-exhaustion | gemini |" in recorded
+    assert main(["--offline", "--out", str(out)]) == 0
+    assert out.read_text(encoding="utf-8").endswith(recorded)
+
+
+def _without_latency(row: str) -> str:
+    cells = row.split("|")
+    return "|".join(cells[:10] + cells[11:]) if len(cells) > 11 else row
+
+
+def test_committed_offline_table_matches_a_fresh_run(offline: dict[str, CaseResult]) -> None:
+    """Every offline cell but latency in eval/results.md is what the engine produces now."""
+    committed = RESULTS_FILE.read_text(encoding="utf-8")
+    fresh = results_table(list(offline.values())) + "\n" + summary(list(offline.values()))
+    for line in fresh.splitlines():
+        assert _without_latency(line) in {_without_latency(row) for row in committed.splitlines()}, line
+
+
+def test_a_live_run_writes_a_dated_gemini_section(offline: dict[str, CaseResult]) -> None:
+    gemini = [replace(result, mode="gemini", tokens=(1, 2)) for result in offline.values()]
+    section = gemini_section(gemini, "gemini-3.8-flash", 90.0)
+    assert section.startswith(f"{GEMINI_HEADING}\n\nRecorded on ") and "thinking level LOW" in section
+    assert "| db-pool-exhaustion | gemini |" in section and "1 / 2" in section
 
 
 def test_every_offline_guarantee_holds(offline: dict[str, CaseResult]) -> None:
@@ -44,9 +78,9 @@ def test_every_offline_guarantee_holds(offline: dict[str, CaseResult]) -> None:
 
 
 def test_offline_accuracy_is_reported_honestly(offline: dict[str, CaseResult]) -> None:
-    """Offline misses only db-pool-exhaustion (it picks the gateway symptom); the rest are right."""
+    """Offline gets every case right, db-pool-exhaustion included (the 504 symptom is not the root)."""
     misses = {name for name, result in offline.items() if not (result.root_ok and result.runbook_ok)}
-    assert misses == {"db-pool-exhaustion"}
+    assert misses == set()
     assert offline[NO_RUNBOOK_CASE].status == "escalate" and offline[NO_RUNBOOK_CASE].citations == 0
 
 

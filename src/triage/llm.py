@@ -131,7 +131,7 @@ def build_prompt(case: TriageCase) -> str:
             {"source": link.source, "target": link.target, "reasons": list(link.reasons)} for link in correlation.links
         ],
         "unlinked_clusters": [cluster.cluster_id for cluster in correlation.unlinked],
-        "earliest_cluster_in_chain": correlation.root.cluster_id if correlation.root else None,
+        "earliest_cluster_in_chain": correlation.earliest.cluster_id if correlation.earliest else None,
     }
     return "\n\n".join(
         [

@@ -2,8 +2,12 @@
 
     uv run python -m eval.run_eval                         # offline, and Gemini too when a key is set
     uv run python -m eval.run_eval --offline               # offline only (CI)
-    uv run python -m eval.run_eval --out eval/results.md   # also write the committed results file
-    uv run python -m eval.run_eval --gemini-timeout-s 120 --reports DIR   # longer HTTP deadline; keep reports
+    uv run python -m eval.run_eval --offline --out eval/results.md   # rewrite the offline sections only
+    uv run python -m eval.run_eval --gemini-timeout-s 120 --out eval/results.md --reports DIR   # live run
+
+`eval/results.md` has an offline section, rewritten by every `--out` run and checked against a fresh
+run by `tests/test_eval.py`, and a Gemini section that only a live run rewrites: an offline-only run
+keeps the recorded Gemini section as it is, with its own date and commit.
 
 Measured per case and mode:
 - root cause: the root cluster's text holds one of the scenario's `expected_root_terms`
@@ -15,7 +19,7 @@ Measured per case and mode:
 - noise removed, planted stack traces kept whole, latency and Gemini tokens
 
 Exit code 1 when a hard guarantee (schema or citations) fails in any mode. Root-cause accuracy is
-measured, not gated: the offline heuristic misses db-pool-exhaustion by design (see the README).
+measured here and held at 5/5 offline by `tests/test_eval.py`.
 """
 
 from __future__ import annotations
@@ -32,7 +36,7 @@ from pathlib import Path
 from samples.generate import SCENARIOS, STRESS_LINES, generate
 from triage.config import REPO_ROOT, Settings, load_settings
 from triage.engine import Reasoner, triage
-from triage.llm import GeminiReasoner, gemini_reasoner
+from triage.llm import THINKING_LEVEL, GeminiReasoner, gemini_reasoner
 from triage.runbooks import load_index
 from triage.schema import ChecklistItem, IncidentReport, export_json_schema
 
@@ -41,6 +45,10 @@ SAMPLES_DIR = REPO_ROOT / "samples"
 SCHEMA_FILE = REPO_ROOT / "schema" / "incident_report.v1.json"
 RESULTS_FILE = REPO_ROOT / "eval" / "results.md"
 NO_RUNBOOK_CASE = "disk-full-no-runbook"
+OFFLINE_HEADING = "## Offline (rewritten by every run, checked by the tests)"
+STRESS_HEADING = "## 10,000-line logs (offline)"
+GEMINI_HEADING = "## Gemini (recorded live run)"
+NO_GEMINI_RUN = f"{GEMINI_HEADING}\n\nNo live run is recorded in this file.\n"
 # A storage incident that none of the five runbooks covers: the engine must escalate, not invent a fix.
 DISK_FULL_LOG = """\
 2026-12-05T02:00:00.000Z INFO  [storage-node] compaction finished in 120ms
@@ -252,28 +260,53 @@ def git_commit(root: Path = REPO_ROOT) -> str:
         return "unknown"
 
 
-def results_markdown(
-    results: Sequence[CaseResult], stress: Sequence[tuple[str, float, float]], model: str | None, timeout_s: float
-) -> str:
-    """The committed `eval/results.md`."""
-    modes = ", ".join(dict.fromkeys(result.mode.split(" ")[0] for result in results))
+def gemini_section(results: Sequence[CaseResult], model: str, timeout_s: float) -> str:
+    """The Gemini section of `eval/results.md`, written only by a live run."""
+    return (
+        f"{GEMINI_HEADING}\n\n"
+        f"Recorded on {datetime.now(UTC):%Y-%m-%d %H:%M} UTC at commit `{git_commit()}`, model `{model}` at "
+        f"thinking level {THINKING_LEVEL.name}, HTTP timeout {timeout_s:g} s per attempt. An offline-only run "
+        "keeps this section as it is; only a live run replaces it.\n\n"
+        f"{results_table(results)}\n"
+        f"{summary(results)}"
+    )
+
+
+def recorded_gemini_section(path: Path) -> str:
+    """The Gemini section of an existing results file, kept unchanged by an offline-only run."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return NO_GEMINI_RUN
+    if GEMINI_HEADING not in text:
+        return NO_GEMINI_RUN
+    section = text[text.index(GEMINI_HEADING) :]
+    following = section.find("\n## ", len(GEMINI_HEADING))
+    return (section if following == -1 else section[: following + 1]).rstrip() + "\n"
+
+
+def results_markdown(offline: Sequence[CaseResult], stress: Sequence[tuple[str, float, float]], gemini: str) -> str:
+    """The committed `eval/results.md`: the offline sections, then the given Gemini section."""
     stress_rows = "\n".join(f"| {name} | {ms:,.0f} ms | {noise:.1f}% |" for name, ms, noise in stress)
     return (
         "# Evaluation results\n\n"
-        "Written by `uv run python -m eval.run_eval --out eval/results.md` (`eval/run_eval.py`). "
-        "Do not edit by hand.\n\n"
-        f"- Date (UTC): {datetime.now(UTC):%Y-%m-%d %H:%M}\n"
-        f"- Commit: `{git_commit()}`\n"
-        f"- Modes: {modes}\n"
-        f"- Model: {f'`{model}`, HTTP timeout {timeout_s:g} s per attempt' if model else 'none (offline only)'}\n"
+        "Written by `eval/run_eval.py`. Do not edit by hand.\n\n"
+        "- `uv run python -m eval.run_eval --offline --out eval/results.md` rewrites the offline sections and "
+        "keeps the recorded Gemini section.\n"
+        "- A live run with a key (`uv run python -m eval.run_eval --gemini-timeout-s 120 --out eval/results.md`) "
+        "replaces the Gemini section too.\n"
         "- Cases: the 4 committed sample incidents (`samples/*.log`, 250 lines each) and one log no runbook covers\n"
         "- Latency: wall time of `engine.triage` on one machine, runbook index already cached; "
         "Gemini latency includes the network call\n\n"
-        f"{results_table(results)}\n"
-        f"{summary(results)}\n"
-        "## 10,000-line logs (offline)\n\n"
+        f"{OFFLINE_HEADING}\n\n"
+        f"- Date (UTC): {datetime.now(UTC):%Y-%m-%d %H:%M}\n"
+        f"- Commit: `{git_commit()}`\n\n"
+        f"{results_table(offline)}\n"
+        f"{summary(offline)}\n"
+        f"{STRESS_HEADING}\n\n"
         "| Scenario | Latency | Noise removed |\n|---|---|---|\n"
-        f"{stress_rows}\n"
+        f"{stress_rows}\n\n"
+        f"{gemini}"
     )
 
 
@@ -291,15 +324,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     reasoner = None if args.offline else build_reasoner(settings, args.gemini_timeout_s)
     load_index(RUNBOOK_DIR)  # parse the runbooks once, so the first case is not charged for it
     schema_file_ok = schema_is_committed()
-    results = [evaluate(case, "offline", None, schema_file_ok, args.reports) for case in cases()]
+    offline = [evaluate(case, "offline", None, schema_file_ok, args.reports) for case in cases()]
+    gemini = []
     if reasoner is not None:
-        results += [evaluate(case, "gemini", reasoner, schema_file_ok, args.reports) for case in cases()]
+        gemini = [evaluate(case, "gemini", reasoner, schema_file_ok, args.reports) for case in cases()]
+    results = [*offline, *gemini]
     print(results_table(results))
     print(summary(results))
     if args.out:
-        model = settings.gemini_model if reasoner is not None else None
         timeout_s = args.gemini_timeout_s or settings.gemini_timeout_s
-        args.out.write_text(results_markdown(results, stress_latency(), model, timeout_s), encoding="utf-8")
+        section = (
+            gemini_section(gemini, settings.gemini_model, timeout_s) if gemini else recorded_gemini_section(args.out)
+        )
+        args.out.write_text(results_markdown(offline, stress_latency(), section), encoding="utf-8")
         print(f"wrote {args.out}")
     return 0 if all(result.guarantees_hold for result in results) else 1
 

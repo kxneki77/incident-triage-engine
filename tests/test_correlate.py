@@ -7,6 +7,7 @@ from triage.config import MAX_SIGNAL_CLUSTERS
 from triage.correlate import build_timeline, correlate, link_reasons
 from triage.ingest import parse_logs
 from triage.noise import Cluster, filter_noise
+from triage.offline import offline_root
 from triage.schema import UserContext
 
 
@@ -20,20 +21,29 @@ def test_red_herring_is_never_in_the_chain(scenario: Scenario) -> None:
     herring = scenario.events[0].service
     assert herring not in correlation.services
     assert [cluster.service for cluster in correlation.unlinked] == [herring]
-    assert correlation.root is not None and correlation.root.service != herring
+    assert correlation.earliest is not None and correlation.earliest.service != herring
 
 
 def test_db_pool_chain_links_gateway_and_orders_api_by_trace_and_mention() -> None:
     correlation = correlate(_signal(generate(SCENARIOS[0])), UserContext())
     assert correlation.services == ["api-gateway", "orders-api"]
     assert correlation.links[0].reasons == ("shared trace IDs", "service mention")
-    assert correlation.root is not None and correlation.root.service == "api-gateway"
+    assert correlation.earliest is not None and correlation.earliest.service == "api-gateway"
+    assert not correlation.earliest.stack
+    root = offline_root(correlation)
+    assert root is not None and root.service == "orders-api" and root.stack
+
+
+def test_a_change_event_stays_the_root_without_a_stack_trace() -> None:
+    correlation = correlate(_signal(generate(SCENARIOS[3])), UserContext())
+    assert correlation.earliest is not None and not correlation.earliest.stack
+    assert offline_root(correlation) is correlation.earliest
 
 
 def test_change_event_joins_the_chain_by_service_mention() -> None:
     correlation = correlate(_signal(generate(SCENARIOS[3])), UserContext())
     assert correlation.services == ["deployer", "inventory-service", "api-gateway"]
-    assert correlation.root is not None and correlation.root.is_change
+    assert correlation.earliest is not None and correlation.earliest.is_change
 
 
 def test_timeline_is_one_event_per_chain_cluster_in_time_order() -> None:
@@ -72,4 +82,9 @@ def test_same_service_links_only_within_the_window() -> None:
 
 def test_no_signal_gives_an_empty_correlation() -> None:
     correlation = correlate([], UserContext())
-    assert correlation.root is None and correlation.chain == () and build_timeline(correlation) == []
+    assert (
+        correlation.earliest is None
+        and offline_root(correlation) is None
+        and correlation.chain == ()
+        and build_timeline(correlation) == []
+    )

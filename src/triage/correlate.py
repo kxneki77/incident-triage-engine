@@ -4,7 +4,7 @@ Clusters are linked when they (a) share a trace or request ID, (b) one's text na
 other's service, or (c) come from the same service within `SAME_SERVICE_WINDOW_S` seconds.
 The connected component with the highest total score (boosted when it contains the
 operator's affected service) is the primary incident; clusters outside it are set aside as
-red herrings. The offline root-cause candidate is the earliest cluster in the chain.
+red herrings. The chain's earliest cluster is recorded; `offline.offline_root` decides the cause.
 """
 
 from __future__ import annotations
@@ -35,10 +35,14 @@ class Link:
 
 @dataclass(frozen=True)
 class Correlation:
-    """The primary incident chain, its earliest cluster, the links used and the clusters set aside."""
+    """The primary incident chain, its earliest cluster, the links used and the clusters set aside.
+
+    `earliest` is only the first cluster in time; it is not necessarily the cause. The offline
+    root is chosen by `offline.offline_root`, the AI's by the AI.
+    """
 
     chain: tuple[Cluster, ...]
-    root: Cluster | None
+    earliest: Cluster | None
     links: tuple[Link, ...]
     unlinked: tuple[Cluster, ...]
 
@@ -115,7 +119,7 @@ def _weight(component: Sequence[Cluster], affected_service: str | None) -> float
 def correlate(signal: Sequence[Cluster], context: UserContext) -> Correlation:
     """Link signal clusters and pick the primary incident chain and its earliest cluster."""
     if not signal:
-        return Correlation(chain=(), root=None, links=(), unlinked=())
+        return Correlation(chain=(), earliest=None, links=(), unlinked=())
     links = [
         Link(left.cluster_id, right.cluster_id, reasons)
         for position, left in enumerate(signal)
@@ -127,7 +131,7 @@ def correlate(signal: Sequence[Cluster], context: UserContext) -> Correlation:
     chain_ids = {cluster.cluster_id for cluster in primary}
     return Correlation(
         chain=tuple(primary),
-        root=primary[0],
+        earliest=primary[0],
         links=tuple(link for link in links if link.source in chain_ids),
         unlinked=tuple(cluster for cluster in sorted(signal, key=first_seen) if cluster.cluster_id not in chain_ids),
     )

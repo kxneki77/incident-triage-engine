@@ -1,9 +1,11 @@
 """The offline reasoner: a deterministic `TriageDecision` built only from evidence.
 
 It runs without an API key, and it is the fallback whenever the AI fails. The root cause is
-the earliest cluster in the incident chain; the steps are every usable step of the runbook
-that best matches that cluster, in runbook order. Its known limit is stated in the trail:
-when a symptom is logged before its cause, the earliest error is the symptom.
+chosen by `offline_root`: the earliest cluster in the incident chain, unless that cluster has
+no stack trace and is not a change event while a later linked cluster has a stack trace. Then
+the earliest cluster that carries a stack trace is the cause, and the earlier one is read as its
+symptom (a gateway 504 logged before the pool error behind it). The steps are every usable step
+of the runbook that best matches the chosen root, in runbook order.
 """
 
 from __future__ import annotations
@@ -26,22 +28,40 @@ def _describe(cluster: Cluster) -> str:
     )
 
 
-def _looks_like_symptom(root: Cluster, later: Cluster) -> bool:
-    """True when a later cluster carries a stack trace the root lacks and the root is not a change event."""
-    return bool(later.stack) and not root.stack and not root.is_change
+def offline_root(correlation: Correlation) -> Cluster | None:
+    """The offline root cause: the chain's earliest cluster, or the earliest one with a stack trace.
+
+    An earliest cluster with no stack trace that is not a change event, followed in the chain by a
+    cluster that has one, is read as a symptom (a timeout or 5xx reported by a caller). The first
+    cluster in time that carries a stack trace is then the cause. A change event (a deploy or
+    config rollout) stays the root even without a stack trace.
+    """
+    earliest = correlation.earliest
+    if earliest is None or earliest.stack or earliest.is_change:
+        return earliest
+    return next((cluster for cluster in correlation.chain if cluster.stack), earliest)
 
 
-def _summary(root: Cluster, chain_size: int, match: RunbookMatch | None) -> str:
-    """One or two sentences on what broke, quoting the earliest signal."""
+def _summary(root: Cluster, correlation: Correlation, match: RunbookMatch | None) -> str:
+    """One or two sentences on what broke, quoting the root's first log line."""
     sample = root.first.message[:_SAMPLE_CHARS]
-    linked = f" {chain_size - 1} later cluster(s) are linked to it." if chain_size > 1 else ""
+    chain_size = len(correlation.chain)
+    linked = f" {chain_size - 1} other cluster(s) are linked to it." if chain_size > 1 else ""
     fix = f" Best runbook: {match.name}." if match else " No runbook matches; escalating."
-    return f"Earliest signal in the incident chain: {root.service} logged '{sample}'.{linked}{fix}"
+    if root is correlation.earliest:
+        return f"Earliest signal in the incident chain: {root.service} logged '{sample}'.{linked}{fix}"
+    return f"First stack trace in the incident chain: {root.service} logged '{sample}'.{linked}{fix}"
 
 
 def _trail(correlation: Correlation, root: Cluster, match: RunbookMatch | None) -> list[str]:
-    """The evidence trail: earliest signal, links used, red herrings, runbook choice, caveat."""
-    trail = [f"Earliest signal in the incident chain: {_describe(root)}."]
+    """The evidence trail: earliest signal, root choice, links used, red herrings, runbook choice."""
+    earliest = correlation.earliest or root
+    trail = [f"Earliest signal in the incident chain: {_describe(earliest)}."]
+    if root is not earliest:
+        trail.append(
+            f"Root cause: {_describe(root)}, the first cluster with a stack trace. {earliest.cluster_id} "
+            f"[{earliest.service}] has no stack trace and is not a change event, so it is read as a symptom."
+        )
     if correlation.links:
         joined = "; ".join(f"{link.source}~{link.target} ({', '.join(link.reasons)})" for link in correlation.links)
         trail.append(f"Linked by: {joined}.")
@@ -52,34 +72,27 @@ def _trail(correlation: Correlation, root: Cluster, match: RunbookMatch | None) 
         trail.append(f"Best runbook: {match.name} (BM25 {match.score:.2f}; matched: {', '.join(match.matched_terms)}).")
     else:
         trail.append(f"No runbook step reached the BM25 threshold of {MATCH_THRESHOLD:.1f}.")
-    later_with_stack = [cluster for cluster in correlation.chain[1:] if _looks_like_symptom(root, cluster)]
-    if later_with_stack:
-        trail.append(
-            f"Caution: {later_with_stack[0].cluster_id} [{later_with_stack[0].service}] is logged later but carries "
-            "a stack trace; the earliest error may be a symptom, not the cause."
-        )
     return trail
 
 
 def _confidence(correlation: Correlation, root: Cluster, match: RunbookMatch | None) -> float:
-    """A stated heuristic: base 0.4, +0.2 runbook match, +0.1 stack trace, +0.1 linked chain, -0.2 if the
-    root may be a symptom."""
+    """A stated heuristic: base 0.4, +0.2 runbook match, +0.1 stack trace, +0.1 linked chain, -0.1 when
+    the root is not the earliest cluster (an inference, not an observation)."""
     confidence = 0.4
     confidence += 0.2 if match else 0.0
     confidence += 0.1 if root.stack else 0.0
     confidence += 0.1 if len(correlation.chain) > 1 else 0.0
-    if any(_looks_like_symptom(root, cluster) for cluster in correlation.chain[1:]):
-        confidence -= 0.2
+    confidence -= 0.1 if root is not correlation.earliest else 0.0
     return round(confidence, 2)
 
 
 def offline_decision(correlation: Correlation, root_scores: Sequence[ScoredStep]) -> TriageDecision:
-    """Decide deterministically: earliest chain cluster as root, best runbook's steps in order.
+    """Decide deterministically: `offline_root` as the root, the best runbook's steps in order.
 
-    `root_scores` is the retrieval result for the root cluster (every usable step, best first).
+    `root_scores` is the retrieval result for that root (every usable step, best first).
     Raises `ValueError` when there is no root (no signal), since there is nothing to decide.
     """
-    root = correlation.root
+    root = offline_root(correlation)
     if root is None:
         raise ValueError("no signal clusters: nothing to decide")
     match = best_runbook(root_scores)
@@ -96,7 +109,7 @@ def offline_decision(correlation: Correlation, root_scores: Sequence[ScoredStep]
     ]
     return TriageDecision(
         root_cause_cluster_id=root.cluster_id,
-        summary=_summary(root, len(correlation.chain), match)[:600],
+        summary=_summary(root, correlation, match)[:600],
         reasoning_trail=_trail(correlation, root, match)[:6],
         selected_steps=selected[:12],
         confidence=_confidence(correlation, root, match),

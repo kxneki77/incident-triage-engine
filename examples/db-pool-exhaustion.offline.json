@@ -24,7 +24,7 @@
   "mode": "offline",
   "fallback_reason": null,
   "incident": {
-    "title": "api-gateway: upstream request timeout: GET /api/orders/161 -> orders-api:8080 (504 after 5000ms) trace=db99f91e7ec5472d",
+    "title": "orders-api: HikariPool-1 - Connection is not available, request timed out after 30000ms. trace=db99f91e7ec5472d",
     "severity": "SEV2",
     "severity_rule": "SEV2: prod, no FATAL, 2 service(s) and 40 error events (below SEV1 thresholds)",
     "status": "action_required",
@@ -38,20 +38,9 @@
     }
   },
   "root_cause": {
-    "cluster_id": "C-fe6e1a87",
-    "summary": "Earliest signal in the incident chain: api-gateway logged 'upstream request timeout: GET /api/orders/161 -> orders-api:8080 (504 after 5000ms) trace=db99f91e7ec5472d'. 1 later cluster(s) are linked to it. Best runbook: gateway-timeouts.",
+    "cluster_id": "C-6003a299",
+    "summary": "First stack trace in the incident chain: orders-api logged 'HikariPool-1 - Connection is not available, request timed out after 30000ms. trace=db99f91e7ec5472d'. 1 other cluster(s) are linked to it. Best runbook: db-connection-pool.",
     "evidence": [
-      {
-        "cluster_id": "C-fe6e1a87",
-        "log_lines": [
-          69,
-          70,
-          71,
-          78,
-          79
-        ],
-        "excerpt": "upstream request timeout: GET /api/orders/161 -> orders-api:8080 (504 after 5000ms) trace=db99f91e7ec5472d"
-      },
       {
         "cluster_id": "C-6003a299",
         "log_lines": [
@@ -62,15 +51,26 @@
           103
         ],
         "excerpt": "HikariPool-1 - Connection is not available, request timed out after 30000ms. trace=db99f91e7ec5472d"
+      },
+      {
+        "cluster_id": "C-fe6e1a87",
+        "log_lines": [
+          69,
+          70,
+          71,
+          78,
+          79
+        ],
+        "excerpt": "upstream request timeout: GET /api/orders/161 -> orders-api:8080 (504 after 5000ms) trace=db99f91e7ec5472d"
       }
     ],
-    "confidence": 0.5,
+    "confidence": 0.7,
     "reasoning_trail": [
       "Earliest signal in the incident chain: C-fe6e1a87 [api-gateway] ERROR at 2026-12-05T02:10:05.000Z (log line 69, 22x).",
+      "Root cause: C-6003a299 [orders-api] ERROR at 2026-12-05T02:10:30.000Z (log line 73, 18x), the first cluster with a stack trace. C-fe6e1a87 [api-gateway] has no stack trace and is not a change event, so it is read as a symptom.",
       "Linked by: C-6003a299~C-fe6e1a87 (shared trace IDs, service mention).",
       "Set aside as unlinked (red herrings): C-4183510b [metrics-exporter].",
-      "Best runbook: gateway-timeouts (BM25 20.69; matched: 504, api, gateway, request, timeout, upstream).",
-      "Caution: C-6003a299 [orders-api] is logged later but carries a stack trace; the earliest error may be a symptom, not the cause."
+      "Best runbook: db-connection-pool (BM25 18.38; matched: api, available, connection, exception, hikari, orders, pool, sql, transient)."
     ]
   },
   "timeline": [
@@ -160,82 +160,178 @@
   "remediation_checklist": [
     {
       "order": 1,
-      "step_id": "gateway-timeouts#diagnose-1",
-      "action": "List recent upstream timeouts and the upstreams they hit.",
-      "command": "kubectl logs deploy/api-gateway -n edge --since=15m | grep \"upstream request timeout\" | tail -20",
+      "step_id": "db-connection-pool#diagnose-1",
+      "action": "Confirm the pool is saturated (active equals maximum and threads are waiting).",
+      "command": "kubectl logs deploy/orders-api -n shop --since=15m | grep \"HikariPool-1 - Pool stats\"",
       "citation": {
-        "file": "runbooks/gateway-timeouts.md",
+        "file": "runbooks/db-connection-pool.md",
         "section": "Diagnose",
         "line_start": 14,
         "line_end": 17,
-        "sha256": "77ea11078df128d73a59196cfe0352d74211d0fa27eeb680814ed15c0cf9f146"
+        "sha256": "9b9681437dd38d2e9aeb8fb20e3dce20289c3f18303f7beb4e50c8a95c951da8"
       },
       "destructive": false,
       "requires_approval": false,
-      "rationale": "Diagnose step of 'API gateway upstream timeouts', the runbook that best matches C-fe6e1a87.",
+      "rationale": "Diagnose step of 'Database connection pool exhaustion', the runbook that best matches C-6003a299.",
       "retrieval": {
-        "score": 20.3771,
+        "score": 17.2911,
         "matched_terms": [
-          "504",
           "api",
-          "gateway",
-          "request",
-          "timeout",
-          "upstream"
+          "available",
+          "connection",
+          "exception",
+          "hikari",
+          "orders",
+          "pool",
+          "sql",
+          "transient"
         ]
       }
     },
     {
       "order": 2,
-      "step_id": "gateway-timeouts#remediate-1",
-      "action": "Raise the gateway upstream timeout from 5s to 15s.",
-      "command": "kubectl patch configmap api-gateway-config -n edge --type merge -p '{\"data\":{\"UPSTREAM_TIMEOUT\":\"15s\"}}'",
+      "step_id": "db-connection-pool#diagnose-2",
+      "action": "Count open database connections per application and state.",
+      "command": "psql -h orders-db.internal -U readonly -d orders -c \"SELECT application_name, state, count(*) FROM pg_stat_activity GROUP BY 1, 2 ORDER BY 3 DESC;\"",
       "citation": {
-        "file": "runbooks/gateway-timeouts.md",
-        "section": "Remediate",
-        "line_start": 22,
-        "line_end": 25,
-        "sha256": "77ea11078df128d73a59196cfe0352d74211d0fa27eeb680814ed15c0cf9f146"
+        "file": "runbooks/db-connection-pool.md",
+        "section": "Diagnose",
+        "line_start": 18,
+        "line_end": 21,
+        "sha256": "9b9681437dd38d2e9aeb8fb20e3dce20289c3f18303f7beb4e50c8a95c951da8"
       },
-      "destructive": true,
-      "requires_approval": true,
-      "rationale": "Remediate step of 'API gateway upstream timeouts', the runbook that best matches C-fe6e1a87.",
+      "destructive": false,
+      "requires_approval": false,
+      "rationale": "Diagnose step of 'Database connection pool exhaustion', the runbook that best matches C-6003a299.",
       "retrieval": {
-        "score": 20.3333,
+        "score": 15.6836,
         "matched_terms": [
-          "504",
-          "api",
-          "gateway",
-          "request",
-          "timeout",
-          "upstream"
+          "available",
+          "connection",
+          "exception",
+          "hikari",
+          "orders",
+          "pool",
+          "sql",
+          "transient"
         ]
       }
     },
     {
       "order": 3,
-      "step_id": "gateway-timeouts#remediate-2",
-      "action": "Restart the gateway to apply the new timeout.",
-      "command": "kubectl rollout restart deployment/api-gateway -n edge",
+      "step_id": "db-connection-pool#diagnose-3",
+      "action": "Find the long-running transactions that are holding connections.",
+      "command": "psql -h orders-db.internal -U readonly -d orders -c \"SELECT pid, now() - xact_start AS age, left(query, 80) FROM pg_stat_activity WHERE state <> 'idle' ORDER BY age DESC LIMIT 10;\"",
       "citation": {
-        "file": "runbooks/gateway-timeouts.md",
+        "file": "runbooks/db-connection-pool.md",
+        "section": "Diagnose",
+        "line_start": 22,
+        "line_end": 25,
+        "sha256": "9b9681437dd38d2e9aeb8fb20e3dce20289c3f18303f7beb4e50c8a95c951da8"
+      },
+      "destructive": false,
+      "requires_approval": false,
+      "rationale": "Diagnose step of 'Database connection pool exhaustion', the runbook that best matches C-6003a299.",
+      "retrieval": {
+        "score": 15.2119,
+        "matched_terms": [
+          "available",
+          "connection",
+          "exception",
+          "hikari",
+          "orders",
+          "pool",
+          "sql",
+          "transient"
+        ]
+      }
+    },
+    {
+      "order": 4,
+      "step_id": "db-connection-pool#remediate-1",
+      "action": "Terminate sessions stuck idle in a transaction for more than 10 minutes.",
+      "command": "psql -h orders-db.internal -U admin -d orders -c \"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE state = 'idle in transaction' AND now() - state_change > interval '10 minutes';\"",
+      "citation": {
+        "file": "runbooks/db-connection-pool.md",
         "section": "Remediate",
-        "line_start": 26,
-        "line_end": 29,
-        "sha256": "77ea11078df128d73a59196cfe0352d74211d0fa27eeb680814ed15c0cf9f146"
+        "line_start": 29,
+        "line_end": 32,
+        "sha256": "9b9681437dd38d2e9aeb8fb20e3dce20289c3f18303f7beb4e50c8a95c951da8"
       },
       "destructive": true,
       "requires_approval": true,
-      "rationale": "Remediate step of 'API gateway upstream timeouts', the runbook that best matches C-fe6e1a87.",
+      "rationale": "Remediate step of 'Database connection pool exhaustion', the runbook that best matches C-6003a299.",
       "retrieval": {
-        "score": 20.6948,
+        "score": 15.2119,
         "matched_terms": [
-          "504",
+          "available",
+          "connection",
+          "exception",
+          "hikari",
+          "orders",
+          "pool",
+          "sql",
+          "transient"
+        ]
+      }
+    },
+    {
+      "order": 5,
+      "step_id": "db-connection-pool#remediate-2",
+      "action": "Restart the orders-api pods one at a time to release leaked connections.",
+      "command": "kubectl rollout restart deployment/orders-api -n shop",
+      "citation": {
+        "file": "runbooks/db-connection-pool.md",
+        "section": "Remediate",
+        "line_start": 33,
+        "line_end": 36,
+        "sha256": "9b9681437dd38d2e9aeb8fb20e3dce20289c3f18303f7beb4e50c8a95c951da8"
+      },
+      "destructive": true,
+      "requires_approval": true,
+      "rationale": "Remediate step of 'Database connection pool exhaustion', the runbook that best matches C-6003a299.",
+      "retrieval": {
+        "score": 18.3846,
+        "matched_terms": [
           "api",
-          "gateway",
-          "request",
-          "timeout",
-          "upstream"
+          "available",
+          "connection",
+          "exception",
+          "hikari",
+          "orders",
+          "pool",
+          "sql",
+          "transient"
+        ]
+      }
+    },
+    {
+      "order": 6,
+      "step_id": "db-connection-pool#remediate-3",
+      "action": "Watch the pool recover; waiting should fall to 0 within 5 minutes.",
+      "command": "kubectl logs deploy/orders-api -n shop -f | grep \"Pool stats\"",
+      "citation": {
+        "file": "runbooks/db-connection-pool.md",
+        "section": "Remediate",
+        "line_start": 37,
+        "line_end": 40,
+        "sha256": "9b9681437dd38d2e9aeb8fb20e3dce20289c3f18303f7beb4e50c8a95c951da8"
+      },
+      "destructive": false,
+      "requires_approval": false,
+      "rationale": "Remediate step of 'Database connection pool exhaustion', the runbook that best matches C-6003a299.",
+      "retrieval": {
+        "score": 17.2603,
+        "matched_terms": [
+          "api",
+          "available",
+          "connection",
+          "exception",
+          "hikari",
+          "orders",
+          "pool",
+          "sql",
+          "transient"
         ]
       }
     }
@@ -290,7 +386,7 @@
   "escalation": {
     "required": false,
     "reason": null,
-    "owner_hint": "edge-team"
+    "owner_hint": "orders-team"
   },
   "llm_usage": null
 }

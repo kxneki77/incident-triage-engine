@@ -39,7 +39,7 @@ from triage.correlate import Correlation, build_timeline, correlate
 from triage.grounding import GroundedOutput, ground
 from triage.ingest import LogRecord, as_utc, cap_line_length, check_limits, parse_logs
 from triage.noise import Cluster, filter_noise
-from triage.offline import offline_decision
+from triage.offline import offline_decision, offline_root
 from triage.retrieval import ScoredStep, best_runbook, candidate_steps, retrieve
 from triage.runbooks import RunbookIndex, load_index
 from triage.schema import (
@@ -296,16 +296,17 @@ def triage(
         context=context,
     )
     security = SecurityReport(redactions=redactions, injection_flags=[*log_flags, *index.injection_flags])
-    if correlation.root is None:
+    offline_root_cluster = offline_root(correlation)
+    if offline_root_cluster is None:
         return _no_incident(inputs, noise_stats, security, signal)
 
-    root_scores = retrieve(index, correlation.root)
+    root_scores = retrieve(index, offline_root_cluster)
     offline = offline_decision(correlation, root_scores)
     candidates = _candidates(index, signal, offline)
     case = TriageCase(tuple(signal), correlation, tuple(candidates), context, offline)
     decision, usage, fallback_reason = _decide(reasoner, case)
 
-    grounded = ground(decision, candidates, {cluster.cluster_id for cluster in signal}, correlation.root.cluster_id)
+    grounded = ground(decision, candidates, {cluster.cluster_id for cluster in signal}, offline_root_cluster.cluster_id)
     checklist = apply_context(grounded.checklist, context)
     root, root_cause = _root_cause(signal, correlation, grounded, decision.confidence)
     incident = _incident(root, correlation, context, len(checklist))

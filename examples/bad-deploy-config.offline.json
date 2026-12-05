@@ -40,7 +40,7 @@
   },
   "root_cause": {
     "cluster_id": "C-c54fee2a",
-    "summary": "Earliest signal in the incident chain: deployer logged 'Rolled out inventory-service v2.14.0 (image inventory-service:2.14.0, change: removed FEATURE_FLAGS_URL from configmap inventory-config)'. 2 later cluster(s) are linked to it. Best runbook: bad-deploy-rollback.",
+    "summary": "Earliest signal in the incident chain: deployer logged 'Rolled out inventory-service v2.14.0 (image inventory-service:2.14.0, change: removed FEATURE_FLAGS_URL from configmap inventory-config)'. 2 other cluster(s) are linked to it. Best runbook: bad-deploy-rollback.",
     "evidence": [
       {
         "cluster_id": "C-c54fee2a",

@@ -3,6 +3,6 @@ Host: receiver.example.com
 Content-Type: application/json
 User-Agent: incident-triage-engine/1.0.0
 X-Triage-Timestamp: 1796437200
-X-Triage-Signature: sha256=8cb082178bf6643753046ca3c43e480f2ec484c429baa4f9372c9d8d87c72785
+X-Triage-Signature: sha256=312b645fb9f9b0c11b8b243b68f45aca8ff475a8dacefeba7c436d9778b6bc80
 
 < ./body.json

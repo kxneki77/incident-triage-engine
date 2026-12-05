@@ -39,7 +39,7 @@
   },
   "root_cause": {
     "cluster_id": "C-fc15dec8",
-    "summary": "Earliest signal in the incident chain: checkout-web logged 'TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=8975d048f5f58b49'. 2 later cluster(s) are linked to it. Best runbook: tls-certificate-expiry.",
+    "summary": "Earliest signal in the incident chain: checkout-web logged 'TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=8975d048f5f58b49'. 2 other cluster(s) are linked to it. Best runbook: tls-certificate-expiry.",
     "evidence": [
       {
         "cluster_id": "C-fc15dec8",

@@ -51,9 +51,13 @@ def test_every_module_function_the_readme_cites_exists() -> None:
     assert missing == []
 
 
-def test_readme_eval_table_is_copied_verbatim_from_the_results_file() -> None:
+def test_readme_eval_tables_are_copied_verbatim_from_the_results_file() -> None:
+    """Both tables: the offline one (rewritten each run) and the recorded Gemini one, with their commits."""
     results = (ROOT / "eval" / "results.md").read_text(encoding="utf-8")
-    table = results[results.index("| Case | Mode |") : results.index("## 10,000-line logs")].strip()
-    assert table in README
-    commit = re.search(r"- Commit: `([0-9a-f]{7})`", results)
-    assert commit is not None and commit[1] in README
+    offline = results[results.index("| Case | Mode |") : results.index("## 10,000-line logs")].strip()
+    gemini_part = results[results.index("## Gemini (recorded live run)") :]
+    assert offline in README
+    if "| Case | Mode |" in gemini_part:
+        assert gemini_part[gemini_part.index("| Case | Mode |") :].strip() in README
+    for commit in re.findall(r"commit `([0-9a-f]{7})`|- Commit: `([0-9a-f]{7})`", results):
+        assert "".join(commit) in README

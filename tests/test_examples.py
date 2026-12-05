@@ -23,7 +23,7 @@ def test_offline_example_is_byte_identical_to_the_engine_output(name: str) -> No
     assert committed == offline_example(name), REGENERATE
 
 
-def test_gemini_example_is_a_grounded_llm_report_that_fixes_the_offline_miss() -> None:
+def test_gemini_example_is_a_grounded_llm_report_with_the_pool_root() -> None:
     report = IncidentReport.model_validate_json((EXAMPLES_DIR / "db-pool-exhaustion.gemini.json").read_bytes())
     assert report.mode == "llm" and report.fallback_reason is None and report.llm_usage is not None
     assert "HikariPool" in root_text(report)

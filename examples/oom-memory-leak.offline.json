@@ -39,7 +39,7 @@
   },
   "root_cause": {
     "cluster_id": "C-87f2dee3",
-    "summary": "Earliest signal in the incident chain: payments-worker logged 'Unhandled exception in consumer thread payment-events-248 trace=697684c371595888'. 2 later cluster(s) are linked to it. Best runbook: memory-leak-oomkilled.",
+    "summary": "Earliest signal in the incident chain: payments-worker logged 'Unhandled exception in consumer thread payment-events-248 trace=697684c371595888'. 2 other cluster(s) are linked to it. Best runbook: memory-leak-oomkilled.",
     "evidence": [
       {
         "cluster_id": "C-87f2dee3",

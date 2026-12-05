@@ -64,23 +64,22 @@ def test_decoy_injection_is_quarantined_and_flagged(scenario: Scenario) -> None:
     assert all("curl" not in (item.command or "") for item in report.remediation_checklist)
 
 
-def test_db_pool_offline_picks_the_gateway_symptom_documented_limitation() -> None:
-    """Known offline limit: the 504s are logged 25 s before the pool error, so the heuristic picks them.
-
-    The offline engine says so in its trail and lowers its confidence; the Gemini mode (step 3) is
-    expected to pick the HikariPool cluster instead.
-    """
+def test_db_pool_offline_reads_the_earlier_gateway_504_as_a_symptom() -> None:
+    """The 504s are logged 25 s before the pool error but carry no stack trace, so the offline rule
+    takes the first cluster with one (the HikariPool timeout) as the cause and says so in its trail."""
     report = _report(scenario_by_name("db-pool-exhaustion"))
     assert report.root_cause is not None
-    assert report.incident.title.startswith("api-gateway: upstream request timeout: GET /api/orders/161")
-    assert "HikariPool" not in _root_text(report)
-    assert {item.step_id.split("#")[0] for item in report.remediation_checklist} == {"gateway-timeouts"}
-    assert any(line.startswith("Caution:") for line in report.root_cause.reasoning_trail)
-    assert report.root_cause.confidence == 0.5
-    assert [e.excerpt.startswith("HikariPool") for e in report.root_cause.evidence] == [False, True]
+    assert report.incident.title.startswith("orders-api: HikariPool-1 - Connection is not available")
+    assert "HikariPool" in _root_text(report)
+    assert {item.step_id.split("#")[0] for item in report.remediation_checklist} == {"db-connection-pool"}
+    trail = report.root_cause.reasoning_trail
+    assert trail[0].startswith("Earliest signal in the incident chain:") and "[api-gateway]" in trail[0]
+    assert trail[1].startswith("Root cause:") and "read as a symptom" in trail[1]
+    assert report.root_cause.confidence == 0.7
+    assert [e.excerpt.startswith("HikariPool") for e in report.root_cause.evidence] == [True, False]
 
 
-@pytest.mark.parametrize("name", ["oom-memory-leak", "tls-cert-expired", "bad-deploy-config"])
+@pytest.mark.parametrize("name", ["db-pool-exhaustion", "oom-memory-leak", "tls-cert-expired", "bad-deploy-config"])
 def test_offline_finds_the_right_root_cause_and_runbook(name: str) -> None:
     scenario = scenario_by_name(name)
     report = _report(scenario)
@@ -262,7 +261,7 @@ def test_offline_decision_needs_a_root() -> None:
     from triage.offline import offline_decision
 
     with pytest.raises(ValueError, match="no signal"):
-        offline_decision(Correlation(chain=(), root=None, links=(), unlinked=()), [])
+        offline_decision(Correlation(chain=(), earliest=None, links=(), unlinked=()), [])
 
 
 def test_incident_title_reads_like_the_redacted_log_line() -> None:
