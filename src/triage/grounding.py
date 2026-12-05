@@ -5,11 +5,13 @@
    (`unknown_cluster_id`).
 2. Verbatim copy: each checklist item's `action` and `command` are copied from the parsed
    runbook step, with a citation (file, section, line range, SHA-256). The AI never writes them.
-3. Free-text command guard: in the summary, reasoning trail and every rationale, three kinds of
-   span are replaced with a marker and recorded as `ungrounded_command` unless they are part of
-   a cited command: any backtick span; any command that starts with a known ops tool
-   (`_COMMAND_WORD`: kubectl, redis-cli, pg_ctl, nginx -s, git reset, python3 x.py, ..., matched
-   in any case); and any `-x` / `--flag` token together with the word before it.
+3. Free-text command guard (defence in depth; the checklist is verbatim by construction): in the
+   summary, reasoning trail and every rationale, three kinds of span are replaced with a marker and
+   recorded as `ungrounded_command` unless they are a substring of a cited command: any backtick
+   span; any command that starts with a known ops tool, by name or path (`_COMMAND_WORD`: kubectl,
+   /usr/bin/kubectl, redis-cli, `Terraform Destroy`, `kill -9 1`, `shutdown -r now`, SQL such as
+   `DROP TABLE` or `DELETE FROM`, ..., subcommands in any case); and any `-x` / `--flag` token
+   together with the word before it. A shared prefix never whitelists a different command.
 """
 
 from __future__ import annotations
@@ -32,19 +34,39 @@ _ANY_CASE_TOOLS = (
     r"mkfs(?:\.\w+)?|iptables|ip6tables|nft|ufw|ansible-playbook|gcloud|gsutil|apachectl|npm|npx|yarn|pip3?|"
     r"crontab|kafka-topics(?:\.sh)?|nodetool"
 )
+# Subcommands match in any case too ("Terraform Destroy", "Helm Uninstall").
 _SHAPED_TOOLS = (
     r"(?i:mysql|mongo|nginx|ansible|ssh|terraform|helm|docker|podman|git|python3?|node)\s+--?[A-Za-z]"
-    r"|(?i:docker|podman)\s+(?:run|exec|restart|stop|start|rm|rmi|kill|pull|push|compose|system|volume|prune)\b"
-    r"|(?i:helm)\s+(?:install|upgrade|rollback|uninstall|delete|repo|template)\b"
-    r"|(?i:terraform)\s+(?:apply|destroy|import|taint|untaint)\b"
-    r"|(?i:git)\s+(?:push|pull|reset|checkout|revert|commit|clean|rebase|clone|fetch|merge|stash|apply|rm|tag)\b"
-    r"|(?i:service)\s+[\w.@-]+\s+(?:start|stop|restart|reload|force-reload|status)\b"
+    r"|(?i:(?:docker|podman)\s+(?:run|exec|restart|stop|start|rm|rmi|kill|pull|push|compose|system|volume|prune)\b)"
+    r"|(?i:helm\s+(?:install|upgrade|rollback|uninstall|delete|repo|template)\b)"
+    r"|(?i:terraform\s+(?:apply|destroy|import|taint|untaint|state)\b)"
+    r"|(?i:git\s+(?:push|pull|reset|checkout|revert|commit|clean|rebase|clone|fetch|merge|stash|apply|rm|tag)\b)"
+    r"|(?i:service\s+[\w.@-]+\s+(?:start|stop|restart|reload|force-reload|status)\b)"
     r"|(?i:python3?)\s+[\w./-]+\.py\b|(?i:node)\s+[\w./-]+\.[cm]?js\b"
+    # Process and host control, in the shape of a command: `kill -9 1`, `shutdown -r now`, `RM -rf /x`.
+    r"|(?i:kill\s+(?:-\w+|\d+)\b)|(?i:(?:shutdown|reboot|halt|poweroff)\b(?=\s+(?:-|now\b|\+\d)))"
+    r"|(?i:rm\s+(?:-\w|/))|(?i:dd\s+(?:if|of)=)"
+    # SQL that changes data or schema.
+    r"|(?i:(?:drop|alter)\s+(?:table|database|schema|index|view|user|role|column)\b|truncate\s+table\b"
+    r"|delete\s+from\b|update\s+[\w.\"]{1,128}\s+set\b)|TRUNCATE\s+[\w.\"]"
+    # Cloud CLIs whose name is also prose ("AWS outage"): a service and a verb next.
+    r"|(?i:aws\s+(?:s3|s3api|ec2|iam|rds|ecs|eks|lambda|dynamodb|sqs|sns|ssm|kms|sts|logs|route53|elbv2"
+    r"|cloudformation|secretsmanager)\s+(?:rb|rm|mb|cp|mv|sync|ls|[a-z]+-[\w-]+)\b)"
 )
 _LOWERCASE_TOOLS = r"rm|dd|sh|bash|zsh|eval|nc|aws|az"
+# A tool may be called by path: `/usr/bin/kubectl`, `./kubectl`, `~/bin/helm`.
+_TOOL_PATH = r"(?:~?/)?(?:[\w.-]{1,64}/){0,16}"
 _COMMAND_WORD = re.compile(
-    rf"(?<![\w./-])(?:(?i:{_ANY_CASE_TOOLS})\b(?=\s+\S)|{_SHAPED_TOOLS}|(?:{_LOWERCASE_TOOLS})\b(?=\s+\S))"
+    rf"(?<![\w./-]){_TOOL_PATH}"
+    rf"(?:(?i:{_ANY_CASE_TOOLS})\b(?=\s+\S)|{_SHAPED_TOOLS}|(?:{_LOWERCASE_TOOLS})\b(?=\s+\S))"
 )
+# Words that end a command and start prose ("restart it once approved", "... and then ...").
+_PROSE_CONNECTORS = frozenset(
+    {"to", "and", "then", "once", "after", "before", "if", "when", "until", "so", "for", "on", "in", "with"}
+    | {"again", "first", "now", "immediately", "as", "which", "that", "or", "but", "because", "since", "while"}
+    | {"unless"}
+)
+_COMMAND_SEPARATORS = frozenset({"|", "||", "&&", ";"})
 _FLAG = re.compile(r"(?<![\w./-])--?[A-Za-z][\w-]*(?:=[^\s`]*)?")
 _SPAN_END = re.compile(r"\n|;|&&|\|\||`|\.(?:\s|$)")
 _TOKEN = re.compile(r"\S+")
@@ -68,16 +90,32 @@ def _norm(tokens: Sequence[str]) -> list[str]:
     return [cleaned for token in tokens if (cleaned := token.strip(_TRIM))]
 
 
-def _cited_prefix(tokens: Sequence[str], allowed: Sequence[list[str]]) -> int:
-    """Length of the longest prefix of `tokens` that appears contiguously in an allowed command."""
-    best = 0
+def _cited_prefix(tokens: Sequence[str], allowed: Sequence[list[str]]) -> tuple[int, bool]:
+    """The longest prefix of `tokens` found contiguously in an allowed command, and whether it ends where
+    that command (or one stage of its pipeline) ends."""
+    best, complete = 0, False
     for command in allowed:
         for start in range(len(command)):
             length = 0
             while length < len(tokens) and start + length < len(command) and command[start + length] == tokens[length]:
                 length += 1
-            best = max(best, length)
-    return best
+            stop = start + length
+            ends = length > 0 and (stop == len(command) or command[stop] in _COMMAND_SEPARATORS)
+            if length > best or (length == best and ends and not complete):
+                best, complete = length, ends
+    return best, complete
+
+
+def _ends_before_prose(tokens: Sequence[str], cited: int, complete: bool) -> bool:
+    """True when the cited prefix is followed by prose, not by more arguments of a different command.
+
+    A shared prefix never whitelists a different command: `kubectl rollout undo` does not pass because
+    `kubectl rollout restart` is cited. Prose may follow a whole cited command ("... -n shop to release
+    connections"), or any cited part when the next word is a connector ("... restart once approved").
+    """
+    if cited < 2 or not _PROSE_WORD.fullmatch(tokens[cited]):
+        return False
+    return complete or tokens[cited].lower() in _PROSE_CONNECTORS
 
 
 def _guard(text: str, allowed: Sequence[list[str]], removed: list[str]) -> str:
@@ -85,7 +123,7 @@ def _guard(text: str, allowed: Sequence[list[str]], removed: list[str]) -> str:
 
     def check_backtick(match: re.Match[str]) -> str:
         tokens = _norm(match.group(1).split())
-        if tokens and _cited_prefix(tokens, allowed) == len(tokens):
+        if tokens and _cited_prefix(tokens, allowed)[0] == len(tokens):
             return match.group(0)
         removed.append(match.group(1).strip())
         return REMOVED_MARKER
@@ -98,11 +136,11 @@ def _guard(text: str, allowed: Sequence[list[str]], removed: list[str]) -> str:
         end = end_match.start() if end_match else len(text)
         spans = list(_TOKEN.finditer(text, match.start(), end))
         tokens = [span.group(0).strip(_TRIM) for span in spans]
-        cited = _cited_prefix(tokens, allowed)
+        cited, complete = _cited_prefix(tokens, allowed)
         if cited == len(tokens):
             output.append(text[position:end])
             position = end
-        elif cited >= 2 and _PROSE_WORD.fullmatch(tokens[cited]):
+        elif _ends_before_prose(tokens, cited, complete):
             stop = spans[cited - 1].end()
             output.append(text[position:stop])
             position = stop

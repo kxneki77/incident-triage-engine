@@ -156,3 +156,54 @@ def test_ops_tool_commands_in_any_case_and_unknown_flags_are_removed(text: str) 
 )
 def test_prose_that_names_tools_is_kept(text: str) -> None:
     assert guard_free_text(text, [RESTART]) == (text, [])
+
+
+# Each passed the guard before: a shared prefix, a capitalised subcommand, a path, a signal, SQL.
+_CITED = [RESTART, "kubectl -n prod get pods"]
+
+
+@pytest.mark.parametrize(
+    ("text", "gone"),
+    [
+        ("Then run kubectl rollout undo deployment/orders-api -n shop.", "undo"),
+        ("Run kubectl -n prod delete namespace prod", "delete"),
+        ("Run kubectl -n prod get secrets", "secrets"),
+        ("Run Terraform Destroy", "Destroy"),
+        ("Run Helm Uninstall orders", "Uninstall"),
+        ("Use /usr/bin/kubectl delete ns prod", "delete"),
+        ("Use ./kubectl delete ns prod", "delete"),
+        ("Use kill -9 1", "kill"),
+        ("Use KILL -9 4242", "KILL"),
+        ("Reboot via shutdown -r now", "shutdown"),
+        ("Use reboot now", "reboot"),
+        ("Execute: DROP TABLE orders; then continue", "DROP"),
+        ("Run TRUNCATE TABLE orders;", "TRUNCATE"),
+        ("Please drop database orders immediately", "drop database"),
+        ("Run DELETE FROM orders WHERE id > 0", "DELETE"),
+        ("Run UPDATE orders SET status = 'void'", "UPDATE"),
+        ("Run ALTER TABLE orders DROP COLUMN total", "ALTER"),
+        ("Run Aws s3 rb s3://bucket", "rb"),
+        ("RM -rf /var/lib/postgresql", "-rf"),
+        ("Run DD if=/dev/zero of=/dev/sda", "if="),
+        ("Restart: kubectl -n prod rollout restart deploy/orders-api deploy/payments-api", "payments"),
+        ("Run kubectl -n prod get pods then delete everything with kubectl delete ns prod", "delete ns"),
+    ],
+)
+def test_a_different_command_is_removed_even_when_it_shares_a_prefix(text: str, gone: str) -> None:
+    cleaned, removed = guard_free_text(text, _CITED)
+    assert REMOVED_MARKER in cleaned and removed
+    assert gone not in cleaned
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The nginx ingress looks healthy and MySQL is fine.",
+        "The pods were OOM killed, then restarted; a reboot of the node was not needed.",
+        "AWS S3 latency is normal; the table drop in traffic is expected at night.",
+        "Run kubectl -n prod get pods and check the restarts.",
+        "Update the runbook so the pool size is set from config.",
+    ],
+)
+def test_prose_near_the_new_command_shapes_is_kept(text: str) -> None:
+    assert guard_free_text(text, _CITED) == (text, [])
