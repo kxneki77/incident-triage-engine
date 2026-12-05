@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from triage.config import DEFAULT_MODEL, REPO_ROOT, load_settings
+from triage.config import DEFAULT_GEMINI_TIMEOUT_S, DEFAULT_MODEL, REPO_ROOT, load_settings
 from triage.config import _read_dotenv as read_dotenv  # bound before conftest swaps it out for each test
 
 
@@ -22,6 +22,7 @@ def test_defaults_need_no_secrets(tmp_path: Path) -> None:
     assert settings.gemini_model == DEFAULT_MODEL and not settings.llm_enabled
     assert settings.runbook_dir == REPO_ROOT / "runbooks" and settings.rate_limit_per_minute == 30
     assert settings.webhook_url is None and settings.webhook_secret is None
+    assert settings.gemini_timeout_s == DEFAULT_GEMINI_TIMEOUT_S
 
 
 def test_environment_wins_over_dotenv(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -31,3 +32,8 @@ def test_environment_wins_over_dotenv(monkeypatch: pytest.MonkeyPatch, tmp_path:
     monkeypatch.setenv("GEMINI_MODEL", "env-model")
     settings = load_settings(env)
     assert settings.llm_enabled and settings.gemini_model == "env-model" and settings.rate_limit_per_minute == 5
+
+
+def test_gemini_timeout_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("GEMINI_TIMEOUT_S", "45.5")
+    assert load_settings(tmp_path / "absent.env").gemini_timeout_s == 45.5

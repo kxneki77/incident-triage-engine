@@ -38,6 +38,7 @@ def _no_real_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "WEBHOOK_URL", "WEBHOOK_SECRET", "RUNBOOK_DIR", "SAMPLES_DIR"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.delenv("RATE_LIMIT_PER_MINUTE", raising=False)
+    monkeypatch.delenv("GEMINI_TIMEOUT_S", raising=False)
 
 
 @pytest.fixture

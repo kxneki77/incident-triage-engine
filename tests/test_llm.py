@@ -200,19 +200,26 @@ def test_malformed_json_twice_falls_back_to_offline_with_a_safe_reason() -> None
             errors.ClientError(
                 429, {"error": {"code": 429, "message": f"quota for key {FAKE_KEY}", "status": "RESOURCE_EXHAUSTED"}}
             ),
-            "Gemini API error 429 RESOURCE_EXHAUSTED (2 attempts); offline decision used",
+            "Gemini API error 429 RESOURCE_EXHAUSTED; offline decision used",
         ),
         (
             TimeoutError(f"timed out calling ?key={FAKE_KEY}"),
-            "Gemini call failed (TimeoutError) (2 attempts); offline decision used",
+            "Gemini call failed (TimeoutError); offline decision used",
         ),
     ],
 )
-def test_api_failure_falls_back_without_leaking_the_key(failure: Exception, reason: str) -> None:
+def test_api_failure_falls_back_at_once_without_leaking_the_key(failure: Exception, reason: str) -> None:
+    """A timeout or API error is not retried: one call, then the offline decision."""
     report, models = _run(DB_POOL_LOG, failure, failure)
-    assert len(models.calls) == ATTEMPTS
+    assert len(models.calls) == 1
     assert report.mode == "offline" and report.fallback_reason == reason
     assert FAKE_KEY not in report.model_dump_json()
+
+
+def test_timeout_on_the_retry_falls_back_with_the_timeout_reason() -> None:
+    report, models = _run(DB_POOL_LOG, _response("not json"), TimeoutError("read timed out"))
+    assert len(models.calls) == ATTEMPTS
+    assert report.fallback_reason == "Gemini call failed (TimeoutError); offline decision used"
 
 
 def test_log_injection_reaches_the_prompt_only_inside_fences() -> None:
@@ -256,6 +263,7 @@ def test_request_config_is_versioned_and_asks_for_json_only() -> None:
     assert config.system_instruction == PROMPT_FILE.read_text(encoding="utf-8")
     assert PROMPT_FILE.name == "triage_v1.md"
     assert (config.temperature, config.seed, config.response_mime_type) == (0, 0, "application/json")
+    assert config.thinking_config is not None and config.thinking_config.thinking_level == types.ThinkingLevel.LOW
     assert FENCE_OPEN in config.system_instruction and FENCE_CLOSE in config.system_instruction
 
 

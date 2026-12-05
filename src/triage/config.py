@@ -15,6 +15,8 @@ MAX_LOG_LINES = 50_000
 MAX_SIGNAL_CLUSTERS = 20
 MAX_CANDIDATE_STEPS = 24
 DEFAULT_MODEL = "gemini-3.8-flash"  # stable, free tier; gemini-2.5-flash was shut down on 1 Dec 2026
+DEFAULT_GEMINI_TIMEOUT_S = 90.0  # one Gemini call took 20-84 s under load on 5 Dec 2026
+DEFAULT_RATE_LIMIT_PER_MINUTE = 30
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -43,6 +45,7 @@ class Settings:
     webhook_url: str | None
     webhook_secret: str | None
     rate_limit_per_minute: int
+    gemini_timeout_s: float = DEFAULT_GEMINI_TIMEOUT_S
 
     @property
     def llm_enabled(self) -> bool:
@@ -65,5 +68,6 @@ def load_settings(env_file: Path | None = None) -> Settings:
         samples_dir=Path(get("SAMPLES_DIR") or REPO_ROOT / "samples"),
         webhook_url=get("WEBHOOK_URL"),
         webhook_secret=get("WEBHOOK_SECRET"),
-        rate_limit_per_minute=int(get("RATE_LIMIT_PER_MINUTE") or 30),
+        rate_limit_per_minute=int(get("RATE_LIMIT_PER_MINUTE") or DEFAULT_RATE_LIMIT_PER_MINUTE),
+        gemini_timeout_s=float(get("GEMINI_TIMEOUT_S") or DEFAULT_GEMINI_TIMEOUT_S),
     )

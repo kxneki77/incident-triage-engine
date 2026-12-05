@@ -8,9 +8,12 @@
 3. The response schema is `TriageDecision`'s JSON schema with `enum` lists that hold exactly the
    cluster IDs and step IDs shown, so the model cannot name anything else. `grounding.ground`
    still checks every ID afterwards (defence in depth).
-4. The reply is validated with `TriageDecision.model_validate_json` and retried once. After that,
+4. The reply is validated with `TriageDecision.model_validate_json`; an invalid reply is retried
+   once. A timeout or API error is not retried (it would double the wait). Either way
    `ReasonerError` carries a safe message (no key, no raw model text) and the engine falls back
    to the offline decision.
+5. Thinking runs at `THINKING_LEVEL` (LOW): the model only picks IDs, so the deeper levels add
+   latency without changing the decision.
 """
 
 from __future__ import annotations
@@ -33,8 +36,10 @@ from triage.security import fence
 
 PROMPT_VERSION = "triage_v1"
 PROMPT_FILE = Path(__file__).parent / "prompts" / f"{PROMPT_VERSION}.md"
-ATTEMPTS = 2  # the first call plus one retry
-TIMEOUT_MS = 30_000
+ATTEMPTS = 2  # the first call plus one retry, used only when the reply is not a valid decision
+# Lowest level gemini-3.8-flash accepts (low, medium, high; MINIMAL returns an error). Its default
+# is MEDIUM. Source: https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.8 (checked 5 Dec 2026).
+THINKING_LEVEL = types.ThinkingLevel.LOW
 _SAMPLE_CHARS = 300
 _STACK_LINES = 5
 _LOG_LINES = 5
@@ -158,6 +163,7 @@ class GeminiReasoner:
             # copies everything else from the runbooks, not because sampling is deterministic.
             temperature=0,
             seed=0,
+            thinking_config=types.ThinkingConfig(thinking_level=THINKING_LEVEL),
             response_mime_type="application/json",
             response_json_schema=decision_schema(
                 [cluster.cluster_id for cluster in case.signal], [item.step.step_id for item in case.candidates]
@@ -165,33 +171,34 @@ class GeminiReasoner:
         )
 
     def decide(self, case: TriageCase) -> ReasonerResult:
-        """Ask Gemini for a decision; validate it, retry once, then raise `ReasonerError`."""
+        """Ask Gemini for a decision; retry once if it is invalid, else raise `ReasonerError`."""
         contents = build_prompt(case)
         config = self.config(case)
         responses: list[types.GenerateContentResponse] = []
-        failure = "no attempt made"
         for _ in range(ATTEMPTS):
+            responses.append(self._call(contents, config))
             try:
-                response = self._client.models.generate_content(model=self.model, contents=contents, config=config)
-            except errors.APIError as error:
-                failure = f"Gemini API error {error.code} {error.status or ''}".strip()
-                continue
-            except Exception as error:  # network, timeout or SDK fault: report the type only, never the text
-                failure = f"Gemini call failed ({type(error).__name__})"
-                continue
-            responses.append(response)
-            try:
-                decision = TriageDecision.model_validate_json(response.text or "")
+                decision = TriageDecision.model_validate_json(responses[-1].text or "")
             except ValidationError:
-                failure = "Gemini returned an invalid decision"
                 continue
             return ReasonerResult(decision, _usage(self.model, responses))
-        raise ReasonerError(f"{failure} ({ATTEMPTS} attempts); offline decision used")
+        raise ReasonerError(f"Gemini returned an invalid decision ({ATTEMPTS} attempts); offline decision used")
+
+    def _call(self, contents: str, config: types.GenerateContentConfig) -> types.GenerateContentResponse:
+        """One request. A timeout or API error raises `ReasonerError` at once: retrying would double the wait."""
+        try:
+            return self._client.models.generate_content(model=self.model, contents=contents, config=config)
+        except errors.APIError as error:
+            failure = f"Gemini API error {error.code} {error.status or ''}".strip()
+        except Exception as error:  # network, timeout or SDK fault: report the type only, never the text
+            failure = f"Gemini call failed ({type(error).__name__})"
+        raise ReasonerError(f"{failure}; offline decision used")
 
 
 def gemini_reasoner(settings: Settings) -> GeminiReasoner | None:
     """The Gemini reasoner when a key is configured; `None` means the engine runs offline."""
     if not settings.gemini_api_key:
         return None
-    client = genai.Client(api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=TIMEOUT_MS))
+    timeout_ms = round(settings.gemini_timeout_s * 1000)
+    client = genai.Client(api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=timeout_ms))
     return GeminiReasoner(client, settings.gemini_model)

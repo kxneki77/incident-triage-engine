@@ -25,17 +25,14 @@ import hashlib
 import json
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-
-from google import genai
-from google.genai import types
 
 from samples.generate import SCENARIOS, STRESS_LINES, generate
 from triage.config import REPO_ROOT, Settings, load_settings
 from triage.engine import Reasoner, triage
-from triage.llm import TIMEOUT_MS, GeminiReasoner, gemini_reasoner
+from triage.llm import GeminiReasoner, gemini_reasoner
 from triage.runbooks import load_index
 from triage.schema import ChecklistItem, IncidentReport, export_json_schema
 
@@ -179,11 +176,8 @@ def evaluate(
 
 
 def build_reasoner(settings: Settings, timeout_s: float | None) -> GeminiReasoner | None:
-    """The app's Gemini reasoner; with `timeout_s`, the same reasoner with a longer HTTP deadline per attempt."""
-    if timeout_s is None or not settings.gemini_api_key:
-        return gemini_reasoner(settings)
-    options = types.HttpOptions(timeout=round(timeout_s * 1000))
-    return GeminiReasoner(genai.Client(api_key=settings.gemini_api_key, http_options=options), settings.gemini_model)
+    """The app's Gemini reasoner; `timeout_s` overrides the configured HTTP deadline per attempt."""
+    return gemini_reasoner(settings if timeout_s is None else replace(settings, gemini_timeout_s=timeout_s))
 
 
 def stress_latency() -> list[tuple[str, float, float]]:
@@ -284,7 +278,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, help="write the results markdown to this file")
     parser.add_argument("--reports", type=Path, help="also save every report as <case>.<mode>.json in this folder")
     parser.add_argument(
-        "--gemini-timeout-s", type=float, help=f"Gemini HTTP deadline per attempt (app default {TIMEOUT_MS / 1000:g} s)"
+        "--gemini-timeout-s", type=float, help="Gemini HTTP deadline per attempt (default: GEMINI_TIMEOUT_S or 90 s)"
     )
     args = parser.parse_args(argv)
     settings = load_settings()
@@ -298,7 +292,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(summary(results))
     if args.out:
         model = settings.gemini_model if reasoner is not None else None
-        timeout_s = args.gemini_timeout_s or TIMEOUT_MS / 1000
+        timeout_s = args.gemini_timeout_s or settings.gemini_timeout_s
         args.out.write_text(results_markdown(results, stress_latency(), model, timeout_s), encoding="utf-8")
         print(f"wrote {args.out}")
     return 0 if all(result.guarantees_hold for result in results) else 1

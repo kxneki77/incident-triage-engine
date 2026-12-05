@@ -74,7 +74,7 @@ How to read it:
 - **Offline misses db-pool-exhaustion by design**: it takes the earliest cluster, a gateway 504 symptom (see [Known limits](#known-limits)). Gemini picks the HikariPool error and the `db-connection-pool` runbook. Compare `examples/db-pool-exhaustion.offline.json` with `examples/db-pool-exhaustion.gemini.json`.
 - **No runbook, no invented fix**: on the disk-full log both modes return `escalate` with an empty checklist.
 - **Noise removed** counts log records (a stack trace and its event are one record). On the 10,000-line versions of the samples it is 99.4 to 99.9%, in 230 to 256 ms offline.
-- **Gemini latency** was 20 to 84 s per triage on this run, so the eval allowed 120 s per attempt (`--gemini-timeout-s 120`). The app's default is 30 s (`llm.TIMEOUT_MS`); past it the report falls back to the offline decision and says so in `fallback_reason`.
+- **Gemini latency** was 20 to 84 s per triage on this run, so the eval allowed 120 s per attempt (`--gemini-timeout-s 120`). The app waits 90 s by default (`GEMINI_TIMEOUT_S`, `config.DEFAULT_GEMINI_TIMEOUT_S`); past it the report falls back to the offline decision and says so in `fallback_reason`.
 
 ## Chosen vertical
 
@@ -116,7 +116,7 @@ Requires Python 3.11 or later (CI uses 3.12) and [uv](https://docs.astral.sh/uv/
 uv sync
 ```
 
-Optional: put a free Gemini key in `.env` (git-ignored). Without one, the offline engine runs.
+Optional: put a free Gemini key in `.env` (git-ignored). Without one, the offline engine runs. `GEMINI_TIMEOUT_S` (default 90) sets how long one Gemini call may take before the offline decision is used.
 
 ```bash
 cp .env.example .env
@@ -200,7 +200,7 @@ Logs, runbooks and requests are treated as untrusted. The AI can only pick IDs; 
 | Filter noise | One pass: each record is masked to a template and counted; at most 20 signal clusters go on |
 | Correlate | Pairwise over those ≤ 20 clusters only |
 | Retrieve | BM25 over every runbook step; the parsed index and the BM25 model are cached and rebuilt only when a runbook file changes |
-| Reason | One Gemini call (a retry only on failure), sent at most 20 clusters (300-character samples, 5 stack lines each) and the top 24 candidate steps (plus the offline pick's steps if they are not among them). Tokens per call are in the [evaluation](#evaluation) |
+| Reason | One Gemini call at thinking level LOW (retried once only if the reply is not a valid decision), sent at most 20 clusters (300-character samples, 5 stack lines each) and the top 24 candidate steps (plus the offline pick's steps if they are not among them). Tokens per call are in the [evaluation](#evaluation) |
 | Ground and context rules | Linear in the selected steps |
 
 Offline, a 250-line sample takes under 10 ms and a 10,000-line log about a quarter of a second (`eval/results.md`). A Gemini call used about 4,900 to 5,100 prompt tokens and 1,300 to 2,000 output tokens (thinking included) per incident. Runtime dependencies are five: fastapi, uvicorn, pydantic, google-genai, python-multipart. No LangChain, vector database or ML framework.
@@ -209,7 +209,7 @@ Offline, a 250-line sample takes under 10 ms and a 10,000-line log about a quart
 
 - **Offline mode picks the symptom in db-pool-exhaustion.** The gateway logs its 504s 25 seconds before the orders-api pool error that causes them, and the offline rule takes the earliest cluster in the chain. It says so in its reasoning trail ("Caution: ... may be a symptom") and lowers its confidence to 0.5. Gemini picks the HikariPool cluster and the `db-connection-pool` runbook (see the [evaluation](#evaluation) and `examples/db-pool-exhaustion.gemini.json`).
 - **Byte-identical output is claimed for offline mode only.** Gemini 3.6 and later ignore `temperature`, so its picks can differ between runs. The report stays safe because Gemini can only choose among the IDs it was shown, and code copies every command and citation.
-- **Gemini latency** depends on the service's load: 20 to 84 s per triage in the evaluation run. The app waits 30 s per attempt (`llm.TIMEOUT_MS`, one retry); on a timeout or error it falls back to the offline decision and says why in `fallback_reason`.
+- **Gemini latency** depends on the service's load: 20 to 84 s per triage in the evaluation run. Thinking runs at the lowest level 3.8-flash accepts (`llm.THINKING_LEVEL`, LOW). The app waits 90 s (`GEMINI_TIMEOUT_S`) and does not retry a timeout or API error; it falls back to the offline decision and says why in `fallback_reason`. Only a reply that is not a valid decision is retried, once.
 - The retrieval threshold (`retrieval.MATCH_THRESHOLD`) is an absolute BM25 score tuned on these five runbooks; a very small runbook folder scores lower.
 - Pasted `log_text` that is not valid UTF-8 cannot be refused (the form parser decodes it); uploaded files are checked strictly.
 - The rate limiter is in memory, per process.
