@@ -182,7 +182,7 @@ docker run --rm -p 7860:7860 incident-triage-engine
 
 Behind a reverse proxy the per-client rate limit still sees the real client: the image trusts `X-Forwarded-For` only from private and loopback addresses, so a client cannot reset its limit by sending its own header. The CI job `docker` builds this image on every push and checks `/healthz` (offline mode), the page, `/api/samples`, a sample triage, user id 1000 and that rate-limit rule.
 
-**Live demo:** https://incident-triage-976608680917.us-central1.run.app runs this image on Google Cloud Run (`us-central1`, at most 2 instances). A public demo must never carry an API key, so it runs the offline engine; run it locally with a key, as above, to use Gemini.
+**Live demo:** https://incident-triage-976608680917.us-central1.run.app runs this image on Google Cloud Run (`us-central1`, at most 2 instances). A public demo must never carry an API key, so it runs the offline engine; run it locally with a key, as above, to use Gemini. Cloud Run's front end reaches the app from a link-local address, which the image does not trust, so on the demo the rate limit (30 triages a minute) is shared by all visitors rather than kept per client.
 
 ## API
 
