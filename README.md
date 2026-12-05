@@ -23,7 +23,7 @@ Every phrase of the challenge, the code that does it and the test that proves it
 | **Noise Filtering:** *isolate critical stack traces from unrelated background log spam* | `noise.to_template` masks IDs, IPs and numbers so spam collapses into counted templates; `noise.filter_noise` keeps errors, stack traces and change events; unrelated errors stay out of the chain | `tests/test_noise.py::test_stress_log_keeps_exactly_the_planted_clusters` (10,000 lines), `tests/test_noise.py::test_stack_trace_kept_whole_in_cluster`, `tests/test_engine.py::test_red_herring_is_never_the_root_cause` |
 | *a smart, dynamic assistant* | The AI judges which cluster is the cause, not just the first; any AI failure falls back to the offline decision with `fallback_reason` set | `tests/test_engine.py::test_reasoner_failure_falls_back_to_offline`, `tests/test_llm.py::test_malformed_json_twice_falls_back_to_offline_with_a_safe_reason` |
 | *logical decision making based on user context* | `schema.UserContext` (environment, affected service, change note, time window) changes severity (`context.assess_severity`), approval gates (`context.needs_approval`), the primary chain (`correlate.AFFECTED_SERVICE_BOOST`) and the analysed window (`context.apply_time_window`) | `tests/test_engine.py::test_context_changes_severity_and_approval`, `tests/test_correlate.py::test_affected_service_from_context_picks_the_component` |
-| *practical, real-world usability* | HTTP API (`api.create_app`), CLI that reads a file or stdin (`cli.main`), signed webhook (`webhook.deliver`), and `escalate` instead of an invented fix when no runbook matches | `tests/test_api.py::test_uploaded_file_and_pasted_text_give_the_same_report`, `tests/test_cli.py::test_reads_stdin_and_applies_context`, `tests/test_engine.py::test_log_with_no_matching_runbook_escalates` |
+| *practical, real-world usability* | HTTP API (`api.create_app`), an accessible web page for the on-call engineer ([web page](#web-page-and-accessibility)), CLI that reads a file or stdin (`cli.main`), signed webhook (`webhook.deliver`), and `escalate` instead of an invented fix when no runbook matches | `tests/test_api.py::test_uploaded_file_and_pasted_text_give_the_same_report`, `tests/test_web.py::test_root_serves_the_page_with_the_csp`, `tests/test_cli.py::test_reads_stdin_and_applies_context`, `tests/test_engine.py::test_log_with_no_matching_runbook_escalates` |
 | *clean, maintainable code* | One module per pipeline step in `src/triage/`, typed and documented; ruff, `mypy --strict`, bandit, pip-audit and the tests run in `.github/workflows/ci.yml` | CI |
 
 ## Architecture
@@ -122,7 +122,7 @@ Optional: put a free Gemini key in `.env` (git-ignored). Without one, the offlin
 cp .env.example .env
 ```
 
-API on http://127.0.0.1:8000:
+API and web page on http://127.0.0.1:8000:
 
 ```bash
 uv run uvicorn triage.api:create_app --factory
@@ -168,6 +168,15 @@ uv run python -m eval.run_eval --offline
 | `POST /api/samples/{name}/triage` | Triage a bundled sample, with the same optional fields |
 
 Triage responses carry `X-Triage-Mode` and `X-Triage-Latency-Ms`. Every error is `{"detail": "<message>"}`: 400 bad input, 404 unknown sample, 413 too large, 415 not UTF-8 text, 429 rate limited.
+
+## Web page and accessibility
+
+Start the API and open http://127.0.0.1:8000/. The page is three plain files in [`web/`](web/) (`index.html`, `app.js`, `styles.css`): no build step, framework, CDN or web font, so it runs under the same strict CSP as the API, with no inline script or style.
+
+- **Flow:** load a sample, upload a file or paste text, set the environment, service and change note, press Triage. The result shows the severity (text plus a distinct icon shape per level, never colour alone), status and owner, the mode and any `fallback_reason` in plain words, the root cause with its evidence lines, the remediation checklist (each verbatim command with a Copy button, its citation with file, section, lines and sha256, an approval tag on destructive steps, and the matched retrieval terms), then the timeline, noise, grounding, security, escalation and the raw JSON with a Copy button.
+- **Safety:** every string from a log, runbook or report is set with `textContent`, never parsed as HTML, so a log line holding `<script>` shows as text.
+- **Accessibility:** landmarks and a skip link; a label on every field; a keyboard-only flow; a polite live region announces the result and focus moves to its heading; `aria-busy` and a visible seconds counter while Gemini works (up to 90 s); errors appear in a summary that takes focus; WCAG AA contrast for every colour pair in light and dark (the theme follows the OS); a two-tone focus ring; `prefers-reduced-motion` respected; no horizontal scroll at 375 px wide or at 200% zoom.
+- **Checked:** axe-core 4.12 (WCAG 2.0, 2.1 and 2.2 A and AA, plus best practice) found 0 violations on the empty page and on a full report, in light and dark. `tests/test_web.py::test_root_serves_the_page_with_the_csp`, `tests/test_web.py::test_page_needs_no_inline_script_or_style` and `tests/test_web.py::test_report_strings_are_never_parsed_as_html` guard the mount, the CSP and the escaping.
 
 ## Webhook
 

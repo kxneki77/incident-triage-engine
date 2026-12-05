@@ -1,0 +1,816 @@
+/* Incident Triage Engine page. Direction: an aviation Quick Reference Handbook (QRH) checklist.
+   One hue of slate for chrome, recessed dark wells for log lines and commands, one saturated blue
+   for the single main action, and warning colours only where they carry meaning (always with text).
+   Light and dark follow the OS setting. No inline styles: the CSP allows this file only. */
+
+[hidden] {
+  display: none !important;
+}
+
+:root {
+  --bg: #eceef2;
+  --surface: #ffffff;
+  --surface-2: #f6f7f9;
+  --text: #14181f;
+  --muted: #4a5261;
+  --border: #c5cad3;
+  --well: #1b2029;
+  --well-text: #e8ebf0;
+  --well-muted: #b4bccb;
+  --chrome: #1d2430;
+  --chrome-text: #f1f3f6;
+  --action: #1f44c4;
+  --action-text: #ffffff;
+  --focus: #ffbf00;
+  --sev1: #a3201a;
+  --sev1-bg: #fbe9e7;
+  --sev2: #8a3d00;
+  --sev2-bg: #fdeedd;
+  --sev3: #5c4d00;
+  --sev3-bg: #f8f1cf;
+  --sev4: #3b4250;
+  --sev4-bg: #e9ecf1;
+  --caution-bg: #ffd84d;
+  --caution-text: #1a1400;
+  --ok: #1d6b35;
+  --notice-bg: #fff4d6;
+  --notice-border: #a36b00;
+  --radius: 4px;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1319;
+    --surface: #171c24;
+    --surface-2: #1d232d;
+    --text: #e8ebf0;
+    --muted: #aeb6c4;
+    --border: #3a4352;
+    --well: #0a0d12;
+    --well-text: #e8ebf0;
+    --well-muted: #a3acbb;
+    --chrome: #0a0d12;
+    --chrome-text: #e8ebf0;
+    --action: #8aa6ff;
+    --action-text: #0a0d12;
+    --sev1: #ff9b92;
+    --sev1-bg: #3a1513;
+    --sev2: #ffb877;
+    --sev2-bg: #36220f;
+    --sev3: #f0d867;
+    --sev3-bg: #2f2a10;
+    --sev4: #c3cad6;
+    --sev4-bg: #252b35;
+    --ok: #7ad694;
+    --notice-bg: #2e2510;
+    --notice-border: #e0a83a;
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.5 var(--sans);
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  padding: 0.5rem 1rem;
+  background: var(--focus);
+  color: #000;
+  font-weight: 700;
+  z-index: 10;
+}
+
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* Two-tone focus ring (yellow inside, near-black outside) so it passes 3:1 on light and dark. */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px #0b0c0c;
+}
+
+/* --- chrome ------------------------------------------------------------------------------ */
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--chrome);
+  color: var(--chrome-text);
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.topbar p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.engine-state {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
+  gap: 1.25rem;
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 1.25rem;
+}
+
+@media (max-width: 60rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1rem;
+  }
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.h3-size {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.raw-bar {
+  margin: 0.75rem 0 0.5rem;
+}
+
+.small {
+  font-size: 0.875rem;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+}
+
+/* --- input form ---------------------------------------------------------------------------- */
+
+.input-panel {
+  align-self: start;
+  position: sticky;
+  top: 1rem;
+}
+
+@media (max-width: 60rem) {
+  .input-panel {
+    position: static;
+  }
+}
+
+.field {
+  margin: 0 0 1rem;
+}
+
+.field > label,
+fieldset > legend {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+.hint {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+input[type="text"],
+input[type="file"],
+select,
+textarea {
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+textarea {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  resize: vertical;
+}
+
+.log-text {
+  min-height: 7rem;
+}
+
+.inline-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.inline-row select {
+  flex: 1;
+  min-width: 0;
+}
+
+fieldset {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.segmented {
+  display: flex;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.segmented label {
+  flex: 1;
+  position: relative;
+  text-align: center;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.segmented span {
+  display: block;
+  padding: 0.5rem 0.25rem;
+  font-weight: 600;
+}
+
+.segmented label + label span {
+  border-left: 1px solid var(--muted);
+}
+
+.segmented input:checked + span {
+  background: var(--chrome);
+  color: var(--chrome-text);
+}
+
+.segmented input:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+
+.segmented input:focus-visible + span {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 6px #0b0c0c;
+}
+
+.or-rule {
+  margin: 0.5rem 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn-primary {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.625rem 1rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--action);
+  color: var(--action-text);
+  font-weight: 700;
+  font-size: 1.0625rem;
+}
+
+.btn-primary[aria-disabled="true"] {
+  cursor: progress;
+  background: var(--muted);
+  color: var(--surface);
+}
+
+.btn-quiet {
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.busy-line {
+  margin: 0.75rem 0 0;
+  font-weight: 600;
+}
+
+details > summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+/* --- results: headline ------------------------------------------------------------------- */
+
+.results {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.headline {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  align-items: start;
+}
+
+.sev-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  font-weight: 800;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.sev-badge svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+}
+
+.sev-badge small {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  margin-top: 0.25rem;
+}
+
+.sev-SEV1 { background: var(--sev1-bg); color: var(--sev1); }
+.sev-SEV2 { background: var(--sev2-bg); color: var(--sev2); }
+.sev-SEV3 { background: var(--sev3-bg); color: var(--sev3); }
+.sev-SEV4 { background: var(--sev4-bg); color: var(--sev4); }
+
+.headline h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  overflow-wrap: anywhere;
+}
+
+.status-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.375rem 0 0;
+  font-size: 0.9375rem;
+}
+
+.status-line strong {
+  font-weight: 700;
+}
+
+.facts {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.facts div {
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* --- notices ----------------------------------------------------------------------------- */
+
+.notice {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.75rem 1rem;
+  border-left: 6px solid var(--notice-border);
+  border-radius: var(--radius);
+  background: var(--notice-bg);
+}
+
+.notice svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  margin-top: 0.125rem;
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice-llm {
+  border-left-color: var(--ok);
+  background: var(--surface);
+}
+
+.notice-escalate {
+  border-left-color: var(--sev1);
+  background: var(--sev1-bg);
+}
+
+.notice-neutral {
+  border-left-color: var(--muted);
+  background: var(--surface);
+}
+
+.notice-title {
+  margin: 0 0 0.125rem;
+  font-size: 1rem;
+}
+
+/* --- form errors (GOV.UK error summary pattern) -------------------------------------------- */
+
+.error-summary {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 4px solid var(--sev1);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.error-summary h3 {
+  margin: 0 0 0.25rem;
+}
+
+.error-summary p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* --- empty state and first step ------------------------------------------------------------ */
+
+.empty-state p {
+  margin: 0 0 0.5rem;
+}
+
+.empty-state ol {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.first-step {
+  grid-column: 1 / -1;
+  margin: 0.75rem 0 0;
+  font-weight: 700;
+}
+
+a {
+  color: var(--action);
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* --- wells (log lines, commands, JSON) ----------------------------------------------------- */
+
+.well {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--well);
+  color: var(--well-text);
+  font: 0.875rem/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.well .ln {
+  color: var(--well-muted);
+}
+
+.evidence {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.evidence .meta {
+  margin-bottom: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+/* --- checklist (QRH) ----------------------------------------------------------------------- */
+
+.checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0 0.875rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.step:first-child {
+  border-top: 0;
+  padding-top: 0.25rem;
+}
+
+.step-no {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid var(--text);
+  font: 700 1.125rem/1 var(--mono);
+}
+
+.step-action {
+  margin: 0 0 0.5rem;
+  font-weight: 700;
+  font-size: 1.0625rem;
+}
+
+.caution {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0 0 0.5rem;
+  padding: 0.25rem 0.5rem;
+  background: var(--caution-bg);
+  color: var(--caution-text);
+  font-weight: 800;
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+}
+
+.caution svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.command {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.command .btn-quiet {
+  white-space: nowrap;
+}
+
+/* Phones (and 200% zoom on small laptops): the command gets the full width, Copy goes below. */
+@media (max-width: 30rem) {
+  .panel {
+    padding: 0.875rem 1rem;
+  }
+
+  .step {
+    grid-template-columns: 2rem minmax(0, 1fr);
+    gap: 0 0.625rem;
+  }
+
+  .step-no {
+    width: 2rem;
+    height: 2rem;
+    font-size: 1rem;
+  }
+
+  .command {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .command .btn-quiet {
+    justify-self: start;
+  }
+
+  .headline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sev-badge {
+    justify-self: start;
+  }
+}
+
+.citation {
+  margin: 0.5rem 0 0;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.citation strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.step-why {
+  margin: 0.375rem 0 0;
+  font-size: 0.875rem;
+}
+
+.terms {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* --- timeline ------------------------------------------------------------------------------ */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+caption {
+  text-align: left;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  padding-bottom: 0.5rem;
+}
+
+th,
+td {
+  padding: 0.5rem 0.625rem 0.5rem 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+td:nth-child(-n + 3) {
+  white-space: nowrap;
+}
+
+td.event {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.level {
+  font-weight: 700;
+}
+
+/* --- facts grid (noise, grounding, security) ------------------------------------------------ */
+
+.trio {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.big-number {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.check-line {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-weight: 700;
+}
+
+.check-line svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--ok);
+  flex: none;
+}
+
+.flag-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+}
+
+.flag-list li {
+  margin-bottom: 0.375rem;
+  overflow-wrap: anywhere;
+}
+
+.raw-json {
+  max-height: 32rem;
+  overflow: auto;
+}
+
+.row-between {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .btn-primary,
+  .btn-quiet {
+    transition: background-color 120ms ease-out;
+  }
+}
