@@ -229,11 +229,11 @@ Logs, runbooks and requests are treated as untrusted. The AI can only pick IDs; 
 
 | Pipeline step | Cost |
 |---|---|
-| Ingest and redact | One pass over the lines with precompiled regexes |
+| Ingest and redact | Size limits checked once on the raw input (`ingest.check_limits`), then one pass over the lines with precompiled, linear-time regexes |
 | Filter noise | One pass: each record is masked to a template and counted; at most 20 signal clusters go on |
 | Correlate | Pairwise over those ≤ 20 clusters only |
-| Retrieve | BM25 over every runbook step; the parsed index and the BM25 model are cached and rebuilt only when a runbook file changes |
-| Reason | One Gemini call at thinking level LOW (retried once only if the reply is not a valid decision; at most `llm.MAX_CONCURRENT_CALLS` = 4 in flight per process, a fifth triage falls back offline at once with `fallback_reason` "Gemini busy"), sent at most 20 clusters (300-character samples, 5 stack lines each) and the top 24 candidate steps (plus the offline pick's steps if they are not among them). Tokens per call are in the [evaluation](#evaluation) |
+| Retrieve | BM25 over every runbook step; the parsed index, the BM25 model and the step-ID lookup (`runbooks.RunbookIndex.get`, O(1)) are cached and rebuilt only when a runbook file changes |
+| Reason | One Gemini call at thinking level LOW (retried once only if the reply is not a valid decision; at most `llm.MAX_CONCURRENT_CALLS` = 4 in flight per process, a fifth triage falls back offline at once with `fallback_reason` "Gemini busy"), sent at most 20 clusters (300-character samples, 5 stack lines each) and the top 24 candidate steps (plus the offline pick's steps if they are not among them). 24 is most of the 26 usable steps today; a lower cap (`config.MAX_CANDIDATE_STEPS`) would save prompt tokens but changes what Gemini may choose, so it waits for a live re-evaluation. Tokens per call are in the [evaluation](#evaluation) |
 | Ground and context rules | Linear in the selected steps |
 
 Offline, a 250-line sample takes under 10 ms and a 10,000-line log about a quarter of a second (`eval/results.md`). In the recorded run a Gemini call used about 4,900 to 5,100 prompt tokens and 1,300 to 2,000 output tokens (thinking included) per incident at MEDIUM thinking; the app now sends LOW, which should think less, but no LOW run is recorded. Runtime dependencies are five: fastapi, uvicorn, pydantic, google-genai, python-multipart. No LangChain, vector database or ML framework.

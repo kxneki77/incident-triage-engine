@@ -245,9 +245,9 @@ def cap_line_length(text: str, limit: int = MAX_LINE_CHARS) -> tuple[str, int]:
 def parse_logs(text: str) -> list[LogRecord]:
     """Parse a log dump into records, keeping stack-trace lines with their event.
 
-    Raises `IngestError` when the input exceeds `MAX_LOG_BYTES` or `MAX_LOG_LINES`.
+    It does not check the size limits: the caller runs `check_limits` once on the raw input, before
+    redaction, as `engine.triage` does.
     """
-    check_limits(text)
     lines = text.splitlines()
 
     records: list[LogRecord] = []

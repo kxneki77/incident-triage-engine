@@ -9,6 +9,7 @@ from triage.ingest import (
     TRUNCATION_MARKER,
     IngestError,
     cap_line_length,
+    check_limits,
     normalize_level,
     parse_logs,
     parse_timestamp,
@@ -95,13 +96,14 @@ def test_parse_timestamp_handles_bad_values() -> None:
 
 
 def test_line_limit_is_enforced() -> None:
+    assert check_limits("x\n" * MAX_LOG_LINES) == MAX_LOG_LINES
     with pytest.raises(IngestError, match="lines"):
-        parse_logs("x\n" * (MAX_LOG_LINES + 1))
+        check_limits("x\n" * (MAX_LOG_LINES + 1))
 
 
 def test_byte_limit_is_enforced() -> None:
     with pytest.raises(IngestError, match="bytes"):
-        parse_logs("x" * (5 * 1024 * 1024 + 1))
+        check_limits("x" * (5 * 1024 * 1024 + 1))
 
 
 def test_long_lines_are_cut_marked_and_counted() -> None:

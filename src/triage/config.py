@@ -14,6 +14,8 @@ MAX_LOG_BYTES = 5 * 1024 * 1024
 MAX_LOG_LINES = 50_000
 MAX_LINE_CHARS = 8192  # a longer line is cut and marked (`ingest.cap_line_length`)
 MAX_SIGNAL_CLUSTERS = 20
+# 24 of the 26 usable steps in runbooks/ today. A lower cap would cut prompt tokens, but it changes
+# what Gemini may choose from, so it stays until a live evaluation can check the change.
 MAX_CANDIDATE_STEPS = 24
 DEFAULT_MODEL = "gemini-3.8-flash"  # stable, free tier; gemini-2.5-flash was shut down on 1 Dec 2026
 DEFAULT_GEMINI_TIMEOUT_S = 90.0  # one Gemini call took 20-84 s under load on 5 Dec 2026

@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
 
 from triage.schema import InjectionFlag
@@ -70,10 +70,20 @@ class RunbookIndex:
     injection_flags: tuple[InjectionFlag, ...]
     sha256: str
 
-    @property
+    @cached_property
     def steps(self) -> tuple[RunbookStep, ...]:
-        """All usable (non-quarantined) steps, in file then document order."""
+        """All usable (non-quarantined) steps, in file then document order (built once per index)."""
         return tuple(step for runbook in self.runbooks for step in runbook.steps)
+
+    @cached_property
+    def _steps_by_id(self) -> dict[str, RunbookStep]:
+        """Usable steps by ID, built once per index, so each lookup is O(1)."""
+        return {step.step_id: step for step in self.steps}
+
+    @cached_property
+    def _runbooks_by_name(self) -> dict[str, Runbook]:
+        """Runbooks by file stem, built once per index."""
+        return {runbook.name: runbook for runbook in self.runbooks}
 
     @property
     def files(self) -> list[str]:
@@ -82,11 +92,11 @@ class RunbookIndex:
 
     def get(self, step_id: str) -> RunbookStep | None:
         """Return the usable step with this ID, or None (unknown or quarantined)."""
-        return next((step for step in self.steps if step.step_id == step_id), None)
+        return self._steps_by_id.get(step_id)
 
     def runbook(self, name: str) -> Runbook | None:
         """Return the runbook with this file stem, or None."""
-        return next((runbook for runbook in self.runbooks if runbook.name == name), None)
+        return self._runbooks_by_name.get(name)
 
 
 @dataclass
