@@ -50,17 +50,17 @@ flowchart TD
 
 Copied from [`eval/results.md`](eval/results.md), written by `eval/run_eval.py` on the 4 committed sample incidents, two robustness variants of db-pool-exhaustion built from its sample (stack traces stripped; rewritten as logfmt) and one log that no runbook covers. The recorded Gemini run predates the variants, so its table has 5 rows.
 
-**Offline** (the engine a reviewer without a key runs). Rewritten by `uv run python -m eval.run_eval --offline --out eval/results.md`; this table was generated from a clean checkout of commit `bf8e9e2` (the results file records the commit, with `-dirty` when the working tree had changes); `tests/test_eval.py::test_committed_offline_table_matches_a_fresh_run` fails if any cell but latency differs from a fresh run, and CI runs the offline evaluation on every push.
+**Offline** (the engine a reviewer without a key runs). Rewritten by `uv run python -m eval.run_eval --offline --out eval/results.md`; this table was generated from a clean checkout of commit `1f2304e` (the results file records the commit, with `-dirty` when the working tree had changes); `tests/test_eval.py::test_committed_offline_table_matches_a_fresh_run` fails if any cell but latency differs from a fresh run, and CI runs the offline evaluation on every push.
 
 | Case | Mode | Status | Root cause | Runbook | Citations verbatim | Schema valid | Noise removed | Stack traces kept | Latency | Tokens in / out |
 |---|---|---|---|---|---|---|---|---|---|---|
-| db-pool-exhaustion | offline | action_required | yes | yes | 6/6 | yes | 77.0% | 1/1 | 34 ms | - |
-| oom-memory-leak | offline | action_required | yes | yes | 6/6 | yes | 94.5% | 1/1 | 22 ms | - |
-| tls-cert-expired | offline | action_required | yes | yes | 6/6 | yes | 70.5% | 1/1 | 32 ms | - |
-| bad-deploy-config | offline | action_required | yes | yes | 5/5 | yes | 70.3% | 1/1 | 28 ms | - |
-| db-pool-exhaustion-no-stack-traces | offline | action_required | yes | yes | 6/6 | yes | 77.0% | n/a | 24 ms | - |
-| db-pool-exhaustion-logfmt | offline | action_required | yes | yes | 6/6 | yes | 77.0% | n/a | 32 ms | - |
-| disk-full-no-runbook | offline | escalate | yes | yes | n/a | yes | 71.4% | n/a | 2 ms | - |
+| db-pool-exhaustion | offline | action_required | yes | yes | 6/6 | yes | 77.0% | 1/1 | 11 ms | - |
+| oom-memory-leak | offline | action_required | yes | yes | 6/6 | yes | 94.5% | 1/1 | 10 ms | - |
+| tls-cert-expired | offline | action_required | yes | yes | 6/6 | yes | 70.5% | 1/1 | 10 ms | - |
+| bad-deploy-config | offline | action_required | yes | yes | 5/5 | yes | 70.3% | 1/1 | 9 ms | - |
+| db-pool-exhaustion-no-stack-traces | offline | action_required | yes | yes | 6/6 | yes | 77.0% | n/a | 8 ms | - |
+| db-pool-exhaustion-logfmt | offline | action_required | yes | yes | 6/6 | yes | 77.0% | n/a | 9 ms | - |
+| disk-full-no-runbook | offline | escalate | yes | yes | n/a | yes | 71.4% | n/a | 1 ms | - |
 
 - **offline**: root cause 7/7, runbook 7/7, citations verbatim 35/35, schema valid 7/7
 
@@ -81,7 +81,7 @@ How to read it:
 - **Citations verbatim** checks every checklist item against the runbook file on disk: the action and command sit at the cited lines, and the file's SHA-256 equals the cited hash. Every checklist command is verbatim in both modes, by construction.
 - **db-pool-exhaustion is the hard case**: the gateway logs 504s 25 s before the orders-api pool error that causes them. Offline, `offline.offline_root` reads an earliest cluster with no stack trace and no change event as a symptom when a later linked cluster has a stack trace, or when its message names another chain service (`-> orders-api:8080`), so it picks the HikariPool error and the `db-connection-pool` runbook and says so in its trail. Gemini picked the same root in the recorded run. Compare `examples/db-pool-exhaustion.offline.json` with `examples/db-pool-exhaustion.gemini.json`.
 - **No runbook, no invented fix**: on the disk-full log both modes return `escalate` with an empty checklist.
-- **Noise removed** counts log records (a stack trace and its event are one record). On the 10,000-line versions of the samples it is 99.4 to 99.9%, in 230 to 256 ms offline.
+- **Noise removed** counts log records (a stack trace and its event are one record). On the 10,000-line versions of the samples it is 99.4 to 99.9%, in 310 to 351 ms offline in the committed run (a laptop under load; the run at `d6f57b1` took 194 to 216 ms).
 - **Gemini latency** was 20 to 84 s per triage on this run, so the eval allowed 120 s per attempt (`--gemini-timeout-s 120`). The app now thinks at LOW (`llm.THINKING_LEVEL`); no full run at LOW is recorded, because later re-runs were cut short by `503 UNAVAILABLE` and the free tier's `429 RESOURCE_EXHAUSTED` (they fell back to offline as designed), so this table was kept. The app waits 90 s by default (`GEMINI_TIMEOUT_S`, `config.DEFAULT_GEMINI_TIMEOUT_S`); past it the report falls back to the offline decision and says so in `fallback_reason`.
 
 ## Chosen vertical
@@ -238,7 +238,7 @@ Logs, runbooks and requests are treated as untrusted. The AI can only pick IDs; 
 | Reason | One Gemini call at thinking level LOW (retried once only if the reply is not a valid decision; at most `llm.MAX_CONCURRENT_CALLS` = 4 in flight per process, a fifth triage falls back offline at once with `fallback_reason` "Gemini busy"), sent at most 20 clusters (300-character samples, 5 stack lines each) and the top 24 candidate steps (plus the offline pick's steps if they are not among them). 24 is most of the 26 usable steps today; a lower cap (`config.MAX_CANDIDATE_STEPS`) would save prompt tokens but changes what Gemini may choose, so it waits for a live re-evaluation. Tokens per call are in the [evaluation](#evaluation) |
 | Ground and context rules | Linear in the selected steps |
 
-Offline, a 250-line sample takes under 10 ms and a 10,000-line log about a quarter of a second (`eval/results.md`). In the recorded run a Gemini call used about 4,900 to 5,100 prompt tokens and 1,300 to 2,000 output tokens (thinking included) per incident at MEDIUM thinking; the app now sends LOW, which should think less, but no LOW run is recorded. Runtime dependencies are five: fastapi, uvicorn, pydantic, google-genai, python-multipart. No LangChain, vector database or ML framework.
+Offline, a 250-line sample takes about 10 ms and a 10,000-line log about a third of a second on a busy laptop (`eval/results.md`). In the recorded run a Gemini call used about 4,900 to 5,100 prompt tokens and 1,300 to 2,000 output tokens (thinking included) per incident at MEDIUM thinking; the app now sends LOW, which should think less, but no LOW run is recorded. Runtime dependencies are five: fastapi, uvicorn, pydantic, google-genai, python-multipart. No LangChain, vector database or ML framework.
 
 ## Known limits
 

@@ -9,18 +9,18 @@ Written by `eval/run_eval.py`. Do not edit by hand.
 
 ## Offline (rewritten by every run, checked by the tests)
 
-- Date (UTC): 2026-12-05 15:43
-- Commit: `bf8e9e2`
+- Date (UTC): 2026-12-05 15:51
+- Commit: `1f2304e`
 
 | Case | Mode | Status | Root cause | Runbook | Citations verbatim | Schema valid | Noise removed | Stack traces kept | Latency | Tokens in / out |
 |---|---|---|---|---|---|---|---|---|---|---|
-| db-pool-exhaustion | offline | action_required | yes | yes | 6/6 | yes | 77.0% | 1/1 | 34 ms | - |
-| oom-memory-leak | offline | action_required | yes | yes | 6/6 | yes | 94.5% | 1/1 | 22 ms | - |
-| tls-cert-expired | offline | action_required | yes | yes | 6/6 | yes | 70.5% | 1/1 | 32 ms | - |
-| bad-deploy-config | offline | action_required | yes | yes | 5/5 | yes | 70.3% | 1/1 | 28 ms | - |
-| db-pool-exhaustion-no-stack-traces | offline | action_required | yes | yes | 6/6 | yes | 77.0% | n/a | 24 ms | - |
-| db-pool-exhaustion-logfmt | offline | action_required | yes | yes | 6/6 | yes | 77.0% | n/a | 32 ms | - |
-| disk-full-no-runbook | offline | escalate | yes | yes | n/a | yes | 71.4% | n/a | 2 ms | - |
+| db-pool-exhaustion | offline | action_required | yes | yes | 6/6 | yes | 77.0% | 1/1 | 11 ms | - |
+| oom-memory-leak | offline | action_required | yes | yes | 6/6 | yes | 94.5% | 1/1 | 10 ms | - |
+| tls-cert-expired | offline | action_required | yes | yes | 6/6 | yes | 70.5% | 1/1 | 10 ms | - |
+| bad-deploy-config | offline | action_required | yes | yes | 5/5 | yes | 70.3% | 1/1 | 9 ms | - |
+| db-pool-exhaustion-no-stack-traces | offline | action_required | yes | yes | 6/6 | yes | 77.0% | n/a | 8 ms | - |
+| db-pool-exhaustion-logfmt | offline | action_required | yes | yes | 6/6 | yes | 77.0% | n/a | 9 ms | - |
+| disk-full-no-runbook | offline | escalate | yes | yes | n/a | yes | 71.4% | n/a | 1 ms | - |
 
 - **offline**: root cause 7/7, runbook 7/7, citations verbatim 35/35, schema valid 7/7
 
@@ -28,10 +28,10 @@ Written by `eval/run_eval.py`. Do not edit by hand.
 
 | Scenario | Latency | Noise removed |
 |---|---|---|
-| db-pool-exhaustion | 1,030 ms | 99.6% |
-| oom-memory-leak | 918 ms | 99.9% |
-| tls-cert-expired | 910 ms | 99.4% |
-| bad-deploy-config | 796 ms | 99.5% |
+| db-pool-exhaustion | 310 ms | 99.6% |
+| oom-memory-leak | 351 ms | 99.9% |
+| tls-cert-expired | 336 ms | 99.4% |
+| bad-deploy-config | 330 ms | 99.5% |
 
 ## Gemini (recorded live run)
 
