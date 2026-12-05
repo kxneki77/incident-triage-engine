@@ -25,7 +25,7 @@ def _run(capsys: pytest.CaptureFixture[str], *argv: str) -> tuple[int, str, str]
 
 
 def test_prints_the_same_report_as_the_engine(capsys: pytest.CaptureFixture[str]) -> None:
-    code, out, err = _run(capsys, str(SAMPLE))
+    code, out, err = _run(capsys, "--logs", str(SAMPLE))
     report = IncidentReport.model_validate_json(out)
     assert code == 0
     assert report == triage(SAMPLE.read_text(encoding="utf-8"), RUNBOOK_DIR)
@@ -35,7 +35,9 @@ def test_prints_the_same_report_as_the_engine(capsys: pytest.CaptureFixture[str]
 
 def test_reads_stdin_and_applies_context(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.stdin", io.StringIO(SAMPLE.read_text(encoding="utf-8")))
-    code, out, _ = _run(capsys, "-", "--env", "staging", "--service", "checkout-web", "--change-note", "cert rotation")
+    code, out, _ = _run(
+        capsys, "--logs", "-", "--env", "staging", "--service", "checkout-web", "--change-note", "cert rotation"
+    )
     report = IncidentReport.model_validate_json(out)
     assert code == 0 and report.incident.severity == "SEV3"
     assert report.inputs.context.affected_service == "checkout-web"
@@ -43,14 +45,18 @@ def test_reads_stdin_and_applies_context(capsys: pytest.CaptureFixture[str], mon
 
 def test_writes_the_report_to_a_file(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     target = tmp_path / "report.json"
-    code, out, _ = _run(capsys, str(SAMPLE), "--output", str(target))
+    code, out, _ = _run(capsys, "--logs", str(SAMPLE), "--out", str(target))
     assert code == 0 and out == ""
     assert json.loads(target.read_text(encoding="utf-8"))["schema_version"] == "1.0"
 
 
 @pytest.mark.parametrize(
     "argv",
-    [["missing.log"], [str(SAMPLE), "--since", "yesterday"], [str(SAMPLE), "--service", "x" * 81]],
+    [
+        ["--logs", "missing.log"],
+        ["--logs", str(SAMPLE), "--since", "yesterday"],
+        ["--logs", str(SAMPLE), "--service", "x" * 81],
+    ],
     ids=["missing-file", "bad-window", "service-too-long"],
 )
 def test_bad_input_exits_2(capsys: pytest.CaptureFixture[str], argv: list[str]) -> None:
@@ -65,7 +71,7 @@ class _Failing:
 
 def test_gemini_fallback_is_reported(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("triage.cli.gemini_reasoner", lambda settings: _Failing())
-    code, out, err = _run(capsys, str(SAMPLE))
+    code, out, err = _run(capsys, "--logs", str(SAMPLE))
     assert code == 0 and IncidentReport.model_validate_json(out).mode == "offline"
     assert "triage: Gemini fallback: Gemini API error 503 UNAVAILABLE" in err
 
@@ -74,7 +80,7 @@ def test_offline_flag_never_builds_a_reasoner(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("triage.cli.gemini_reasoner", lambda settings: pytest.fail("reasoner built"))
-    assert _run(capsys, str(SAMPLE), "--offline")[0] == 0
+    assert _run(capsys, "--logs", str(SAMPLE), "--offline")[0] == 0
 
 
 @pytest.mark.parametrize(
@@ -98,6 +104,12 @@ def test_webhook_flag_posts_the_signed_report(
         return answer
 
     monkeypatch.setattr("triage.webhook._post", transport)
-    result, out, err = _run(capsys, str(SAMPLE), "--webhook")
+    result, out, err = _run(capsys, "--logs", str(SAMPLE), "--webhook")
     assert result == code and message in err
     assert len(sent) == 1 and sent[0].data == IncidentReport.model_validate_json(out).model_dump_json().encode()
+
+
+def test_logs_flag_is_required(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        main([])
+    assert exit_info.value.code == 2 and "--logs" in capsys.readouterr().err

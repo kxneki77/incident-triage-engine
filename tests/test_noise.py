@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from samples.generate import COMMITTED_LINES, SCENARIOS, Scenario, generate
+from samples.generate import COMMITTED_LINES, SCENARIOS, Scenario, generate, sample_index
 from triage.config import MAX_SIGNAL_CLUSTERS
 from triage.ingest import parse_logs
 from triage.noise import cluster_records, filter_noise, to_template
@@ -68,3 +68,4 @@ def test_committed_samples_match_the_generator() -> None:
         committed = (SAMPLES_DIR / f"{scenario.name}.log").read_text(encoding="utf-8")
         assert committed == generate(scenario)
         assert len(committed.splitlines()) < 300
+    assert (SAMPLES_DIR / "index.json").read_text(encoding="utf-8") == sample_index()

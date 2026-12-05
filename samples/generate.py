@@ -293,10 +293,17 @@ def scenario_by_name(name: str) -> Scenario:
     return next(scenario for scenario in SCENARIOS if scenario.name == name)
 
 
+def sample_index() -> str:
+    """`samples/index.json`: each sample's name and human title, which the API lists."""
+    entries = [{"name": scenario.name, "title": scenario.title} for scenario in sorted(SCENARIOS, key=lambda s: s.name)]
+    return json.dumps(entries, indent=2) + "\n"
+
+
 def write_committed_samples() -> None:
-    """Rewrite `samples/<name>.log` for every scenario at the committed size."""
+    """Rewrite `samples/<name>.log` for every scenario at the committed size, and the index."""
     for scenario in SCENARIOS:
         (SAMPLES_DIR / f"{scenario.name}.log").write_text(generate(scenario), encoding="utf-8")
+    (SAMPLES_DIR / "index.json").write_text(sample_index(), encoding="utf-8")
 
 
 if __name__ == "__main__":

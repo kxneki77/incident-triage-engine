@@ -16,7 +16,7 @@ from tests.conftest import RUNBOOK_DIR
 from triage.config import Settings
 from triage.engine import triage
 from triage.schema import IncidentReport
-from triage.webhook import Delivery, _post, deliver, sign, verify_signature
+from triage.webhook import Delivery, _post, deliver, is_allowed_url, sign, verify_signature
 
 SECRET = "test-webhook-secret"
 URL = "https://hooks.example.test/triage"
@@ -82,8 +82,8 @@ def test_bad_signatures_are_refused(body: bytes, secret: str, timestamp: str, no
     [
         (None, None, "webhook not configured"),
         (URL, None, "webhook not configured"),
-        ("http://hooks.example.test/triage", SECRET, "webhook URL must use https"),
-        ("file:///etc/passwd", SECRET, "webhook URL must use https"),
+        ("http://hooks.example.test/triage", SECRET, "webhook URL must use https (http only for localhost)"),
+        ("file:///etc/passwd", SECRET, "webhook URL must use https (http only for localhost)"),
     ],
 )
 def test_nothing_is_sent_without_an_https_url_and_a_secret(
@@ -146,3 +146,25 @@ def test_transport_returns_the_status_and_refuses_redirects(receiver: str) -> No
     with pytest.raises(urllib.error.HTTPError) as refused:
         _post(urllib.request.Request(f"{receiver}/redirect", data=b"{}", method="POST"))
     assert refused.value.code == 302
+
+
+@pytest.mark.parametrize(
+    ("url", "allowed"),
+    [
+        ("https://hooks.example.test/triage", True),
+        ("http://localhost:9000/hook", True),
+        ("http://127.0.0.1:9000/hook", True),
+        ("http://[::1]:9000/hook", True),
+        ("http://localhost.evil.example/hook", False),
+        ("http://169.254.169.254/latest/meta-data/", False),
+        ("ftp://hooks.example.test/triage", False),
+    ],
+)
+def test_only_https_or_localhost_http_is_allowed(url: str, allowed: bool) -> None:
+    assert is_allowed_url(url) is allowed
+
+
+def test_localhost_receiver_gets_a_real_signed_post(receiver: str, settings: Settings) -> None:
+    """End to end over a socket: http is accepted for a receiver on this machine."""
+    delivery = deliver(REPORT, replace(settings, webhook_url=f"{receiver}/ok", webhook_secret=SECRET))
+    assert delivery == Delivery(True, 202, "delivered")

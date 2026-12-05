@@ -2,7 +2,8 @@
 
 - The URL and secret come only from `Settings` (the environment), never from a request, so a
   caller cannot point the server at an internal address (no SSRF).
-- HTTPS only, and redirects are refused, so a receiver cannot bounce the request elsewhere.
+- HTTPS only (plain http is allowed for a localhost receiver, for local testing), and redirects
+  are refused, so a receiver cannot bounce the request elsewhere.
 - Headers: `X-Triage-Timestamp` (Unix seconds) and `X-Triage-Signature: sha256=<hex>`, an
   HMAC-SHA256 over `<timestamp>.<body>` with the shared secret. Receivers check it with
   `verify_signature`, which also rejects timestamps older than five minutes (replay).
@@ -29,6 +30,7 @@ SIGNATURE_HEADER = "X-Triage-Signature"
 TIMESTAMP_HEADER = "X-Triage-Timestamp"
 REPLAY_WINDOW_S = 300
 TIMEOUT_S = 10.0
+LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 Transport = Callable[[urllib.request.Request], int]
 
@@ -40,6 +42,12 @@ class Delivery:
     delivered: bool
     status: int | None
     detail: str
+
+
+def is_allowed_url(url: str) -> bool:
+    """https anywhere; plain http only for a receiver on this machine."""
+    parts = urlsplit(url)
+    return parts.scheme == "https" or (parts.scheme == "http" and parts.hostname in LOCAL_HOSTS)
 
 
 def sign(body: bytes, secret: str, timestamp: int) -> str:
@@ -72,8 +80,8 @@ _OPENER = urllib.request.build_opener(_NoRedirect())
 
 
 def _post(request: urllib.request.Request) -> int:
-    """Send the request and return the HTTP status (HTTPS is enforced by `deliver`)."""
-    # bandit B310 (URL scheme): deliver() only builds https requests; redirects are refused.
+    """Send the request and return the HTTP status (the scheme is checked by `deliver`)."""
+    # bandit B310 (URL scheme): deliver() only builds https (or localhost http) requests; no redirects.
     with _OPENER.open(request, timeout=TIMEOUT_S) as response:  # nosec B310
         status: int = response.status
     return status
@@ -83,11 +91,11 @@ def deliver(report: IncidentReport, settings: Settings, *, timestamp: int | None
     """POST the signed report to `settings.webhook_url`. Never raises; the outcome is returned."""
     if not settings.webhook_url or not settings.webhook_secret:
         return Delivery(delivered=False, status=None, detail="webhook not configured")
-    if urlsplit(settings.webhook_url).scheme != "https":
-        return Delivery(delivered=False, status=None, detail="webhook URL must use https")
+    if not is_allowed_url(settings.webhook_url):
+        return Delivery(delivered=False, status=None, detail="webhook URL must use https (http only for localhost)")
     body = report.model_dump_json().encode("utf-8")
     sent_at = int(time.time()) if timestamp is None else timestamp
-    # ruff S310 / bandit B310 (URL scheme): https only, checked above.
+    # ruff S310 / bandit B310 (URL scheme): https, or http to localhost, checked above.
     request = urllib.request.Request(  # noqa: S310  # nosec B310
         settings.webhook_url,
         data=body,
