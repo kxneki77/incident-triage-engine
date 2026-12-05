@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -96,8 +97,42 @@ class CaseResult:
         return self.schema_ok and self.citations_ok == self.citations
 
 
+_PLAIN_LINE = re.compile(r"^(?P<ts>\S+)\s+(?P<level>[A-Z]+)\s+\[(?P<service>[^\]]+)\]\s+(?P<msg>.*)$")
+
+
+def strip_stack_traces(log_text: str) -> str:
+    """Only the lines that start a record (a timestamp or a JSON object): every stack trace removed."""
+    return "".join(line for line in log_text.splitlines(keepends=True) if line[:1].isdigit() or line[:1] == "{")
+
+
+def _logfmt_value(value: object) -> str:
+    text = str(value)
+    if text and not any(char in text for char in ' "=\\'):
+        return text
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def to_logfmt(log_text: str) -> str:
+    """The same records as logfmt (`ts=... level=... service=... msg="..."`); stack-trace lines are dropped."""
+    lines = []
+    for line in strip_stack_traces(log_text).splitlines():
+        if line.startswith("{"):
+            fields: dict[str, object] = json.loads(line)
+        elif match := _PLAIN_LINE.match(line):
+            fields = {**match.groupdict(), "level": match["level"].lower()}
+        else:
+            continue
+        lines.append(" ".join(f"{key}={_logfmt_value(value)}" for key, value in fields.items()))
+    return "\n".join(lines) + "\n"
+
+
 def cases() -> list[EvalCase]:
-    """The four committed sample incidents, then the log no runbook covers."""
+    """The four committed sample incidents, two robustness variants of one, then the log no runbook covers.
+
+    The variants are built deterministically from `samples/db-pool-exhaustion.log`: its stack traces
+    stripped, and its records rewritten as logfmt. Without a stack trace the offline root must still
+    move past the gateway 504 that is logged first, to the pool error it names.
+    """
     samples = [
         EvalCase(
             name=scenario.name,
@@ -108,7 +143,12 @@ def cases() -> list[EvalCase]:
         )
         for scenario in SCENARIOS
     ]
-    return [*samples, EvalCase(NO_RUNBOOK_CASE, DISK_FULL_LOG, ("No space left on device",), None, ())]
+    db_pool = next(case for case in samples if case.name == "db-pool-exhaustion")
+    variants = [
+        replace(db_pool, name=f"{db_pool.name}-{suffix}", log_text=transform(db_pool.log_text), stacks=())
+        for suffix, transform in (("no-stack-traces", strip_stack_traces), ("logfmt", to_logfmt))
+    ]
+    return [*samples, *variants, EvalCase(NO_RUNBOOK_CASE, DISK_FULL_LOG, ("No space left on device",), None, ())]
 
 
 def root_text(report: IncidentReport) -> str:
@@ -295,7 +335,9 @@ def results_markdown(offline: Sequence[CaseResult], stress: Sequence[tuple[str, 
         "keeps the recorded Gemini section.\n"
         "- A live run with a key (`uv run python -m eval.run_eval --gemini-timeout-s 120 --out eval/results.md`) "
         "replaces the Gemini section too.\n"
-        "- Cases: the 4 committed sample incidents (`samples/*.log`, 250 lines each) and one log no runbook covers\n"
+        "- Cases: the 4 committed sample incidents (`samples/*.log`, 250 lines each), two robustness variants of "
+        "db-pool-exhaustion built from its sample (stack traces stripped; rewritten as logfmt) and one log no "
+        "runbook covers\n"
         "- Latency: wall time of `engine.triage` on one machine, runbook index already cached; "
         "Gemini latency includes the network call\n\n"
         f"{OFFLINE_HEADING}\n\n"

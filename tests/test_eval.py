@@ -21,7 +21,9 @@ from eval.run_eval import (
     main,
     recorded_gemini_section,
     results_table,
+    strip_stack_traces,
     summary,
+    to_logfmt,
 )
 from tests.conftest import RUNBOOK_DIR
 from triage.engine import triage
@@ -38,7 +40,7 @@ def test_offline_eval_passes_its_gate_and_writes_results(tmp_path: Path, capsys:
     text = out.read_text(encoding="utf-8")
     assert "| Case | Mode |" in text and "## 10,000-line logs (offline)" in text
     assert text.endswith(f"{GEMINI_HEADING}\n\nNo live run is recorded in this file.\n")
-    assert "root cause 5/5, runbook 5/5, citations verbatim 23/23, schema valid 5/5" in capsys.readouterr().out
+    assert "root cause 7/7, runbook 7/7, citations verbatim 35/35, schema valid 7/7" in capsys.readouterr().out
 
 
 def test_an_offline_run_keeps_the_recorded_gemini_section(tmp_path: Path) -> None:
@@ -111,3 +113,19 @@ def test_summary_says_how_many_gemini_cases_fell_back(offline: dict[str, CaseRes
     line = summary([replace(first, mode="gemini"), replace(second, mode="gemini (fell back to offline)")])
     assert line.startswith("- **gemini**: ") and line.endswith("(1 of 2 fell back to the offline decision)\n")
     assert "fell back" not in summary(list(offline.values()))
+
+
+def test_robustness_variants_are_built_deterministically_from_the_db_pool_sample() -> None:
+    by_name = {case.name: case for case in cases()}
+    sample = by_name["db-pool-exhaustion"].log_text
+    stripped, logfmt = by_name["db-pool-exhaustion-no-stack-traces"], by_name["db-pool-exhaustion-logfmt"]
+    assert stripped.log_text == strip_stack_traces(sample) and logfmt.log_text == to_logfmt(sample)
+    assert "\tat com." not in stripped.log_text and "java.sql" not in stripped.log_text.split("\n", 80)[-1][:9]
+    assert all(line.startswith("ts=") for line in logfmt.log_text.splitlines())
+    assert all(len(case.log_text.splitlines()) < 300 for case in (stripped, logfmt))
+    assert stripped.expected_runbook == logfmt.expected_runbook == "db-connection-pool"
+
+
+def test_without_stack_traces_the_offline_root_still_moves_past_the_504(offline: dict[str, CaseResult]) -> None:
+    for name in ("db-pool-exhaustion-no-stack-traces", "db-pool-exhaustion-logfmt"):
+        assert offline[name].root_ok and offline[name].runbook_ok, name

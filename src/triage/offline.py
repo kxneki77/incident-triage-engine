@@ -2,10 +2,10 @@
 
 It runs without an API key, and it is the fallback whenever the AI fails. The root cause is
 chosen by `offline_root`: the earliest cluster in the incident chain, unless that cluster has
-no stack trace and is not a change event while a later linked cluster has a stack trace. Then
-the earliest cluster that carries a stack trace is the cause, and the earlier one is read as its
-symptom (a gateway 504 logged before the pool error behind it). The steps are every usable step
-of the runbook that best matches the chosen root, in runbook order.
+no stack trace and is not a change event. Then it is read as a symptom (a gateway 504 logged
+before the pool error behind it) and the cause is the first linked cluster with a stack trace,
+or else the first cluster of a chain service its message names (`-> orders-api`). The steps are
+every usable step of the runbook that best matches the chosen root, in runbook order.
 """
 
 from __future__ import annotations
@@ -30,17 +30,31 @@ def _describe(cluster: Cluster) -> str:
 
 
 def offline_root(correlation: Correlation) -> Cluster | None:
-    """The offline root cause: the chain's earliest cluster, or the earliest one with a stack trace.
+    """The offline root cause: the chain's earliest cluster, unless it reads as a symptom.
 
-    An earliest cluster with no stack trace that is not a change event, followed in the chain by a
-    cluster that has one, is read as a symptom (a timeout or 5xx reported by a caller). The first
-    cluster in time that carries a stack trace is then the cause. A change event (a deploy or
-    config rollout) stays the root even without a stack trace.
+    An earliest cluster with no stack trace that is not a change event is read as a symptom (a
+    timeout or 5xx reported by a caller) when the chain offers better evidence, in this order:
+    1. the first cluster in time that carries a stack trace;
+    2. else, when its message names another service in the chain (`-> orders-api`, `upstream
+       payments-db`), that service's first cluster: the caller is pointing at the callee.
+    A change event (a deploy or config rollout) stays the root even without a stack trace.
     """
     earliest = correlation.earliest
     if earliest is None or earliest.stack or earliest.is_change:
         return earliest
-    return next((cluster for cluster in correlation.chain if cluster.stack), earliest)
+    with_stack = next((cluster for cluster in correlation.chain if cluster.stack), None)
+    return with_stack or _named_callee(correlation, earliest) or earliest
+
+
+def _named_callee(correlation: Correlation, earliest: Cluster) -> Cluster | None:
+    """The first chain cluster of a service that `earliest`'s message names, other than its own."""
+    message = earliest.first.message
+    named = [
+        service
+        for service in correlation.services
+        if service not in (earliest.service, "unknown") and mentions(message, service)
+    ]
+    return next((cluster for cluster in correlation.chain if cluster.service in named), None)
 
 
 def change_note_service(correlation: Correlation, context: UserContext) -> str | None:
@@ -59,7 +73,9 @@ def _summary(root: Cluster, correlation: Correlation, match: RunbookMatch | None
     fix = f" Best runbook: {match.name}." if match else " No runbook matches; escalating."
     if root is correlation.earliest:
         return f"Earliest signal in the incident chain: {root.service} logged '{sample}'.{linked}{fix}"
-    return f"First stack trace in the incident chain: {root.service} logged '{sample}'.{linked}{fix}"
+    if root.stack:
+        return f"First stack trace in the incident chain: {root.service} logged '{sample}'.{linked}{fix}"
+    return f"The service the earliest signal points at: {root.service} logged '{sample}'.{linked}{fix}"
 
 
 def _trail(correlation: Correlation, root: Cluster, match: RunbookMatch | None, context: UserContext) -> list[str]:
@@ -67,8 +83,13 @@ def _trail(correlation: Correlation, root: Cluster, match: RunbookMatch | None, 
     earliest = correlation.earliest or root
     trail = [f"Earliest signal in the incident chain: {_describe(earliest)}."]
     if root is not earliest:
+        why = (
+            "the first cluster with a stack trace"
+            if root.stack
+            else f"the first cluster of {root.service}, which it names"
+        )
         trail.append(
-            f"Root cause: {_describe(root)}, the first cluster with a stack trace. {earliest.cluster_id} "
+            f"Root cause: {_describe(root)}, {why}. {earliest.cluster_id} "
             f"[{earliest.service}] has no stack trace and is not a change event, so it is read as a symptom."
         )
     if noted := change_note_service(correlation, context):

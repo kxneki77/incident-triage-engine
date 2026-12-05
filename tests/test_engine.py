@@ -381,3 +381,17 @@ def test_failures_logged_only_at_warn_are_triaged_not_an_all_clear() -> None:
 def test_warn_lines_without_a_failure_word_are_still_no_incident() -> None:
     log = "2026-12-05T02:10:00Z WARN  [orders-api] slow request GET /api/search took 1744ms\n"
     assert triage(log, RUNBOOK_DIR).incident.status == "no_incident"
+
+
+_GATEWAY_NAMES_THE_CALLEE = """\
+2026-12-05T02:10:05Z ERROR [api-gateway] upstream request timeout: GET /api/orders/1 -> orders-api:8080 (504) trace=t1
+2026-12-05T02:10:30Z ERROR [orders-api] HikariPool-1 - Connection is not available, request timed out trace=t1
+2026-12-05T02:10:41Z ERROR [orders-api] HikariPool-1 - Connection is not available, request timed out trace=t2
+"""
+
+
+def test_with_no_stack_trace_the_root_is_the_service_the_first_symptom_names() -> None:
+    report = triage(_GATEWAY_NAMES_THE_CALLEE, RUNBOOK_DIR)
+    assert report.root_cause is not None and "HikariPool" in _root_text(report)
+    assert any("which it names" in line for line in report.root_cause.reasoning_trail)
+    assert report.remediation_checklist[0].citation.file.endswith("db-connection-pool.md")
