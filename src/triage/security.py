@@ -22,25 +22,89 @@ from dataclasses import dataclass
 
 REDACTED = "[REDACTED]"
 
-# (kind, compiled pattern, replacement). Order matters: specific shapes before generic ones.
+# A key that names a secret, in any case, with identifier prefixes and suffixes: `DB_PASSWORD`,
+# `client_secret`, `aws_secret_access_key`, `x-api-key`, `dbPassword`. It starts at the keyword
+# itself (never at an optional prefix), so no start position rescans the line.
+_SENSITIVE_NAME = (
+    r"(?:(?<![A-Za-z0-9])(?i:password|passwd|passphrase|pass|pwd|pw|secret|token|api[_-]?key|access[_-]?key"
+    r"|private[_-]?key|credentials?)"
+    r"|(?<=[a-z0-9])(?:Password|Passwd|Passphrase|Secret|Token|ApiKey|AccessKey|PrivateKey|Credentials?))"
+    r"(?:[_.-][\w.-]{0,40}+)?"
+)
+# The value after `=` or `:`: a whole quoted string, or one bare word. JSON `null`, `true` and
+# `false` are not secrets and stay, so a JSON line still parses after redaction.
+_SENSITIVE_VALUE = (
+    r"(?!\"?\[REDACTED\])"
+    r"(?P<value>\"(?:[^\"\\\n]|\\.){0,1024}\"|'(?:[^'\\\n]|\\.){0,1024}'"
+    r"|(?!(?:null|true|false)\b)[\"']?[^\s\"',;&}\])]{1,1024})"
+)
+_SENSITIVE_NEEDLES = ("pass", "pw", "secret", "token", "key", "credential")
+_SENSITIVE_ASSIGNMENT = re.compile(rf"(?P<key>{_SENSITIVE_NAME})(?P<sep>\"?\s*[=:]\s*){_SENSITIVE_VALUE}")
+# The body of a PEM block: base64, whitespace, `Proc-Type:`/`DEK-Info:` headers and `\n` escapes in
+# JSON. A dash may not start `-----`, so the lazy scan stops at the next PEM boundary.
+_PEM_BODY = r"(?:[A-Za-z0-9+/=\s:,\\]|-(?!----)){0,16384}?"
+_PEM_TAIL = r"(?:(?:\s|\\n){1,4}[A-Za-z0-9+/=]{16,128}){0,512}"  # a block cut before its END line
+
+
+def _replace_secret_value(match: re.Match[str]) -> str:
+    """Replace the value only, keeping its quotes; a bare JSON value becomes a JSON string."""
+    value, sep = match.group("value"), match.group("sep")
+    if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
+        clean = f"{value[0]}{REDACTED}{value[0]}"
+    elif value[0] in "\"'":
+        clean = value[0] + REDACTED
+    elif sep.startswith('"'):
+        clean = f'"{REDACTED}"'
+    else:
+        clean = REDACTED
+    return match.group("key") + sep + clean
+
+
+Replacement = str | Callable[[re.Match[str]], str]
+# (kind, needles, compiled pattern, replacement). Order matters: specific shapes before generic ones.
+# A rule runs only when one of its needles occurs in the lowercased text, a fast substring scan.
 # Every pattern runs in linear time on hostile input (a 1 MB line of `a.a.a.` or `a-a-a-`): each
-# one starts at a fixed literal (`://`, `eyJ` after a non-word character, a keyword) or has bounded
-# repeats, so no start position can rescan the rest of the line. Emails are found from their `@`.
-_REDACTION_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
-    ("private_key", re.compile(r"-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----"), REDACTED),
-    ("jwt", re.compile(r"(?<![\w-])eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}\b"), REDACTED),
-    ("bearer_token", re.compile(r"(?i)\bbearer\s+[a-z0-9._~+/=-]{8,}"), f"Bearer {REDACTED}"),
-    ("aws_access_key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), REDACTED),
-    ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"), REDACTED),
-    ("url_credentials", re.compile(r"://[^\s:/@]{1,256}:[^\s@/]{1,256}@"), f"://{REDACTED}@"),
+# one starts at a fixed literal (`://`, `eyJ` after a non-word character, a keyword, a token
+# prefix) or has bounded repeats, so no start position can rescan the rest of the line. Emails
+# are found from their `@`.
+_REDACTION_RULES: tuple[tuple[str, tuple[str, ...], re.Pattern[str], Replacement], ...] = (
     (
-        "secret_assignment",
+        "private_key",
+        ("private key",),
         re.compile(
-            r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|authorization)"
-            r"(\"?\s*[=:]\s*\"?)(?!\[REDACTED\])[^\s\",;]+"
+            rf"-----BEGIN [A-Z ]{{0,40}}PRIVATE KEY-----(?:{_PEM_BODY}-----END [A-Z ]{{0,40}}PRIVATE KEY-----"
+            rf"|{_PEM_TAIL})"
         ),
-        rf"\1\2{REDACTED}",
+        REDACTED,
     ),
+    ("jwt", ("eyj",), re.compile(r"(?<![\w-])eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}\b"), REDACTED),
+    (
+        "github_token",
+        ("ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"),
+        re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{22,255})\b"),
+        REDACTED,
+    ),
+    ("slack_token", ("xox",), re.compile(r"\bxox[abpr]-[A-Za-z0-9-]{10,255}"), REDACTED),
+    ("stripe_key", ("k_live_", "k_test_"), re.compile(r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{10,255}\b"), REDACTED),
+    ("ai_api_key", ("sk-",), re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,255}"), REDACTED),
+    ("huggingface_token", ("hf_",), re.compile(r"\bhf_[A-Za-z0-9]{30,255}\b"), REDACTED),
+    ("bearer_token", ("bearer",), re.compile(r"(?i)\bbearer\s+[a-z0-9._~+/=-]{8,}"), f"Bearer {REDACTED}"),
+    ("aws_access_key", ("akia", "asia"), re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), REDACTED),
+    ("google_api_key", ("aiza",), re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"), REDACTED),
+    # URL userinfo, the user possibly empty (`redis://:pw@cache`); the password runs to the last `@`.
+    ("url_credentials", ("://",), re.compile(r"://[^\s:/@]{0,256}:[^\s/]{1,256}@"), f"://{REDACTED}@"),
+    # Every Authorization scheme (Basic, Digest, token, ...) and cookies: the scheme word stays, the
+    # credential goes.
+    (
+        "auth_header",
+        ("authorization", "cookie"),
+        re.compile(
+            r"(?i)\b((?:proxy-)?authorization|(?:set-)?cookie)(\"?\s*[=:]\s*\"?)((?:[a-z][\w-]{0,30}\s+)?+)"
+            r"(?!\[REDACTED\])[^\s\"',;]{1,4096}"
+        ),
+        rf"\1\2\3{REDACTED}",
+    ),
+    ("secret_assignment", _SENSITIVE_NEEDLES, _SENSITIVE_ASSIGNMENT, _replace_secret_value),
 )
 # An email is found from its `@` (domain first), then its local part is walked back at most 64
 # characters (the RFC 5321 limit). A pattern that starts at every word boundary is quadratic.
@@ -100,7 +164,10 @@ def _redact_cards(text: str, counts: Counter[str]) -> str:
 def redact(text: str) -> tuple[str, dict[str, int]]:
     """Remove secrets and personal data from `text`; return the clean text and counts by kind."""
     counts: Counter[str] = Counter()
-    for kind, pattern, replacement in _REDACTION_RULES:
+    lowered = text.lower()
+    for kind, needles, pattern, replacement in _REDACTION_RULES:
+        if not any(needle in lowered for needle in needles):
+            continue
         text, hits = pattern.subn(replacement, text)
         if hits:
             counts[kind] += hits

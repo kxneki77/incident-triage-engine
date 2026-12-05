@@ -339,3 +339,23 @@ def test_a_change_note_naming_a_chain_service_is_cited_and_raises_confidence() -
     assert noted.root_cause.confidence == round(plain.root_cause.confidence + 0.1, 2)
     elsewhere = triage(log, RUNBOOK_DIR, UserContext(change_note="Rotated keys on billing-api"))
     assert elsewhere.root_cause is not None and elsewhere.root_cause.confidence == plain.root_cause.confidence
+
+
+def test_no_planted_secret_reaches_the_report_json() -> None:
+    secrets = {
+        "DB_PASSWORD=hunter2": "hunter2",
+        "client_secret=cs-abc123": "cs-abc123",
+        "Authorization: Basic dXNlcjpwYXNz": "dXNlcjpwYXNz",
+        "token ghp_" + "a1B2" * 9: "ghp_" + "a1B2" * 9,
+        "cache redis://:pw123@cache:6379": "pw123",
+        "slack xoxb-123456789012-abcdefABCDEF": "xoxb-123456789012",
+        "stripe sk_live_51H8abcdefghijk": "sk_live_51H8abcdefghijk",
+    }
+    planted = "".join(
+        f"2026-12-05T01:5{index}:00Z ERROR [orders-api] HikariPool-1 - Connection is not available {text}\n"
+        for index, text in enumerate(secrets)
+    )
+    report = triage(planted + generate(scenario_by_name("db-pool-exhaustion"), COMMITTED_LINES), RUNBOOK_DIR)
+    dumped = report.model_dump_json()
+    assert not [secret for secret in secrets.values() if secret in dumped]
+    assert sum(report.security.redactions.values()) >= len(secrets)
