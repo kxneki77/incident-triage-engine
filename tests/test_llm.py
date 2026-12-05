@@ -7,6 +7,7 @@ operator would get: the schema the model is held to, the prompt it reads, and th
 from __future__ import annotations
 
 import itertools
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,8 @@ from triage.engine import ReasonerResult, TriageCase, triage
 from triage.grounding import REMOVED_MARKER
 from triage.llm import (
     ATTEMPTS,
+    BUSY_REASON,
+    MAX_CONCURRENT_CALLS,
     PROMPT_FILE,
     UNAVAILABLE_BACKOFF_S,
     GeminiReasoner,
@@ -347,3 +350,17 @@ def _schema_keys(node: Any) -> set[str]:
 def test_schema_has_no_unresolved_references() -> None:
     """The SelectedStep definition is inlined, so the schema is self-contained."""
     assert "$ref" not in _schema_keys(decision_schema(["C-1"], ["a#b-1"]))
+
+
+def test_a_triage_beyond_the_concurrency_cap_falls_back_offline_at_once() -> None:
+    slots = threading.BoundedSemaphore(1)
+    client = _FakeClient(_response(_decision(_hikari_id(), [])))
+    reasoner = GeminiReasoner(client, MODEL, slots=slots)
+    assert slots.acquire(blocking=False)  # another triage holds the only slot
+    report = triage(DB_POOL_LOG, RUNBOOK_DIR, reasoner=reasoner)
+    assert (report.mode, report.fallback_reason) == ("offline", BUSY_REASON)
+    assert client.models.calls == []
+    slots.release()
+    assert triage(DB_POOL_LOG, RUNBOOK_DIR, reasoner=reasoner).mode == "llm"
+    assert slots.acquire(blocking=False)  # the slot was released after the call
+    assert MAX_CONCURRENT_CALLS == 4

@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from collections.abc import Callable, Sequence
 from http import HTTPStatus
@@ -47,6 +48,9 @@ ATTEMPTS = 2  # the first call plus one retry, used only when the reply is not a
 THINKING_LEVEL = types.ThinkingLevel.LOW
 UNAVAILABLE_BACKOFF_S = 2.0  # wait before retrying a 503 UNAVAILABLE once
 RETRY_MIN_BUDGET_S = 10.0  # retry a 503 only if this much of the timeout budget is left after the backoff
+MAX_CONCURRENT_CALLS = 4  # Gemini calls in flight per process; a fifth triage falls back offline at once
+_CALL_SLOTS = threading.BoundedSemaphore(MAX_CONCURRENT_CALLS)
+BUSY_REASON = f"Gemini busy ({MAX_CONCURRENT_CALLS} calls already in flight); offline decision used"
 _SAMPLE_CHARS = 300
 _STACK_LINES = 5
 _LOG_LINES = 5
@@ -170,8 +174,10 @@ class GeminiReasoner:
         *,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        slots: threading.BoundedSemaphore = _CALL_SLOTS,
     ) -> None:
         self._client = client
+        self._slots = slots
         self._clock = clock
         self._sleep = sleep
         self.model = model
@@ -193,7 +199,20 @@ class GeminiReasoner:
         )
 
     def decide(self, case: TriageCase) -> ReasonerResult:
-        """Ask Gemini for a decision; retry once if it is invalid, else raise `ReasonerError`."""
+        """Ask Gemini for a decision; retry once if it is invalid, else raise `ReasonerError`.
+
+        At most `MAX_CONCURRENT_CALLS` decisions run at once per process. A request that finds every
+        slot taken does not queue behind calls that may take 90 s: it falls back offline at once.
+        """
+        if not self._slots.acquire(blocking=False):
+            raise ReasonerError(BUSY_REASON)
+        try:
+            return self._decide(case)
+        finally:
+            self._slots.release()
+
+    def _decide(self, case: TriageCase) -> ReasonerResult:
+        """One decision: up to `ATTEMPTS` calls, the second only when the first reply is invalid."""
         contents = build_prompt(case)
         config = self.config(case)
         responses: list[types.GenerateContentResponse] = []
