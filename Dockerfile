@@ -1,12 +1,11 @@
 # The triage web app and API, built from this checkout:
 #   docker build -t incident-triage-engine . && docker run --rm -p 7860:7860 incident-triage-engine
 # Then open http://localhost:7860. With no GEMINI_API_KEY it runs the offline engine.
-# deploy/hf-space/Dockerfile is the same image built from a pinned GitHub commit (the public demo).
 FROM python:3.12-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.0 /uv /bin/uv
 
-# Hugging Face Spaces run the container as user id 1000; run as that user everywhere.
+# Run as an unprivileged user (id 1000), never as root.
 RUN useradd --create-home --uid 1000 user
 USER user
 ENV HOME=/home/user \

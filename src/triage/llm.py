@@ -182,11 +182,9 @@ class GeminiReasoner:
         """Request settings: the versioned system prompt and a schema that admits only the IDs shown."""
         return types.GenerateContentConfig(
             system_instruction=self.system_prompt,
-            # Gemini 3.6 and later ignore `temperature` (deprecated). It is kept for older models.
-            # The report stays reproducible because the model can only pick IDs and grounding
-            # copies everything else from the runbooks, not because sampling is deterministic.
-            temperature=0,
-            seed=0,
+            # No `temperature` or `seed`: Gemini 3.6 and later ignore them (deprecated). The report stays
+            # reproducible because the model can only pick IDs and grounding copies everything else
+            # from the runbooks, not because sampling is deterministic.
             thinking_config=types.ThinkingConfig(thinking_level=THINKING_LEVEL),
             response_mime_type="application/json",
             response_json_schema=decision_schema(

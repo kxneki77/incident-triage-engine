@@ -719,8 +719,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "fastapi", specifier = ">=0.115" },
-    { name = "google-genai", specifier = ">=1.20" },
+    { name = "fastapi", specifier = ">=0.165" },
+    { name = "google-genai", specifier = ">=3.7" },
     { name = "pydantic", specifier = ">=2.8" },
     { name = "python-multipart", specifier = ">=0.0.18" },
     { name = "uvicorn", specifier = ">=0.30" },

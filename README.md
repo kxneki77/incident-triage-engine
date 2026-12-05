@@ -128,6 +128,8 @@ API and web page on http://127.0.0.1:8000:
 uv run uvicorn triage.api:create_app --factory
 ```
 
+Behind a reverse proxy, add `--proxy-headers --forwarded-allow-ips <the proxy's addresses>`, as the [Dockerfile](Dockerfile) does, so the rate limit sees the real client.
+
 CLI:
 
 ```bash

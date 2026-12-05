@@ -319,7 +319,8 @@ def test_request_config_is_versioned_and_asks_for_json_only() -> None:
     config = models.calls[0].config
     assert config.system_instruction == PROMPT_FILE.read_text(encoding="utf-8")
     assert PROMPT_FILE.name == "triage_v1.md"
-    assert (config.temperature, config.seed, config.response_mime_type) == (0, 0, "application/json")
+    assert config.response_mime_type == "application/json"
+    assert config.temperature is None and config.seed is None  # ignored by Gemini 3.6+, so not sent
     assert config.thinking_config is not None and config.thinking_config.thinking_level == types.ThinkingLevel.LOW
     assert FENCE_OPEN in config.system_instruction and FENCE_CLOSE in config.system_instruction
 

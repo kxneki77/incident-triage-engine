@@ -14,7 +14,9 @@ Triage responses carry `X-Triage-Mode` and `X-Triage-Latency-Ms`. Every error bo
 `{"detail": "<message>"}`: 400 bad input, 404 unknown sample, 413 too large, 415 not UTF-8
 text, 429 rate limited.
 
-Run: `uv run uvicorn triage.api:create_app --factory --proxy-headers`
+Run locally: `uv run uvicorn triage.api:create_app --factory`. Behind a reverse proxy, add
+`--proxy-headers --forwarded-allow-ips <the proxy's addresses>` so the rate limit keys on the real
+client; the Dockerfile trusts private and loopback addresses only.
 
 Security (each control is listed in SECURITY.md):
 - request bodies over the limit are refused before or while they stream in (413);

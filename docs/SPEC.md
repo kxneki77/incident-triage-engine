@@ -4,16 +4,10 @@ This is the design record. The [README](../README.md) is the current truth: the 
 
 ## Version history
 - **v1.3 (5 Dec 2026, as built).** Rewritten to match the code. Changes from v1.2: determinism is claimed for offline mode only (Gemini 3.6 and later ignore `temperature`); steps keep runbook order (a "non-destructive first" sort put verify steps before the action they verify); 4 scenarios plus one no-runbook case, 5 runbooks; Gemini thinks at level LOW with a configurable timeout (`GEMINI_TIMEOUT_S`) and retries only an invalid reply.
-- **v1.2 (5 Dec 2026, approved by Chaital after a cold AI-judge review).** Added per-request `enum` schemas, the free-text command guard, log line numbers in evidence, runbook injection scanning, committed example reports. Cut parameter hints, two scenarios, three runbooks and `docs/ARCHITECTURE.md` (folded into the README).
+- **v1.2 (5 Dec 2026).** Added per-request `enum` schemas, the free-text command guard, log line numbers in evidence, runbook injection scanning, committed example reports. Cut parameter hints, two scenarios, three runbooks and `docs/ARCHITECTURE.md` (folded into the README).
 
 ## Problem and persona
 **Challenge 1, AI Incident Triage Engine** (PromptWars, Hack2skill × Google). An on-call SRE is paged at 3 a.m. with thousands of log lines from several services and a folder of team runbooks. They need to know what broke, why and what to run, with proof, in under a minute. A downstream tool (PagerDuty, Slack) receives the same report as JSON through a signed webhook.
-
-## Who scores this
-The portal scores the code with an AI on six parameters. High: Code Quality, Problem Statement Alignment. Medium: Security, Efficiency. Low: Testing, Accessibility. So:
-- Every claim is visible in the code or the README, not only in CI output. The README opens with the requirement map.
-- Committed logs stay under 300 lines; the 10,000-line stress logs are generated inside the tests from a fixed seed.
-- One module per pipeline step, typed (`mypy --strict`) and documented.
 
 ## The three focus points
 
