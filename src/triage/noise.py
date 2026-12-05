@@ -145,12 +145,19 @@ def cluster_records(records: list[LogRecord]) -> list[Cluster]:
 
 
 def filter_noise(records: list[LogRecord], total_lines: int, limit: int) -> tuple[list[Cluster], NoiseStats]:
-    """Return the top `limit` signal clusters by score, plus noise statistics."""
+    """Return the top `limit` signal clusters by score, plus noise statistics.
+
+    Signal is ERROR/FATAL, a stack trace or a change event; when the logs hold none, WARN clusters
+    that mention a failure.
+    """
     clusters = cluster_records(records)
-    signal = sorted(
-        (cluster for cluster in clusters if cluster.is_signal),
-        key=lambda cluster: (-cluster.score, cluster.first.line_start),
-    )[:limit]
+    candidates = [cluster for cluster in clusters if cluster.is_signal]
+    if not candidates:
+        # A failure logged only at WARN ("Connection is not available", "504") is still an incident:
+        # with no ERROR, FATAL, stack trace or change event, WARN clusters that name a failure are
+        # the signal, so the report never reads as an all-clear.
+        candidates = [cluster for cluster in clusters if cluster.level == "WARN" and mentions_failure(cluster.template)]
+    signal = sorted(candidates, key=lambda cluster: (-cluster.score, cluster.first.line_start))[:limit]
     signal_records = sum(cluster.count for cluster in signal)
     stats = NoiseStats(
         total_lines=total_lines,

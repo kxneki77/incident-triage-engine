@@ -359,3 +359,25 @@ def test_no_planted_secret_reaches_the_report_json() -> None:
     dumped = report.model_dump_json()
     assert not [secret for secret in secrets.values() if secret in dumped]
     assert sum(report.security.redactions.values()) >= len(secrets)
+
+
+_WARN_ONLY_FAILURE = """\
+2026-12-05T02:10:00Z INFO  [orders-api] health check ok
+2026-12-05T02:10:30Z WARN  [orders-api] HikariPool-1 - Connection is not available, request timed out after 30000ms
+2026-12-05T02:10:31Z WARN  [api-gateway] upstream orders-api returned 504 Gateway Timeout for POST /api/orders
+2026-12-05T02:10:40Z WARN  [orders-api] HikariPool-1 - Connection is not available, request timed out after 30000ms
+2026-12-05T02:10:41Z WARN  [api-gateway] upstream orders-api returned 504 Gateway Timeout for POST /api/orders
+2026-12-05T02:10:45Z INFO  [checkout-web] session refreshed in 20ms
+"""
+
+
+def test_failures_logged_only_at_warn_are_triaged_not_an_all_clear() -> None:
+    report = triage(_WARN_ONLY_FAILURE, RUNBOOK_DIR)
+    assert report.incident.status == "action_required" and report.incident.severity != "SEV4"
+    assert report.root_cause is not None and "HikariPool" in _root_text(report)
+    assert report.remediation_checklist[0].citation.file.endswith("db-connection-pool.md")
+
+
+def test_warn_lines_without_a_failure_word_are_still_no_incident() -> None:
+    log = "2026-12-05T02:10:00Z WARN  [orders-api] slow request GET /api/search took 1744ms\n"
+    assert triage(log, RUNBOOK_DIR).incident.status == "no_incident"

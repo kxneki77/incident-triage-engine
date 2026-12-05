@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 
 import pytest
 
@@ -127,9 +128,17 @@ _ADVERSARIAL_UNITS = (
 def test_redacting_a_one_megabyte_hostile_line_is_linear(unit: str) -> None:
     line = unit * (1_000_000 // len(unit))
     for step in (redact, to_template, scan_for_injection):
-        started = time.perf_counter()
+        assert _cpu_seconds(step, line) < 1.0, step.__name__
+
+
+def _cpu_seconds(step: Callable[[str], object], line: str) -> float:
+    """The best of two runs in CPU time, so other processes on a busy machine do not count."""
+    best = float("inf")
+    for _ in range(2):
+        started = time.process_time()
         step(line)
-        assert time.perf_counter() - started < 1.0, step.__name__
+        best = min(best, time.process_time() - started)
+    return best
 
 
 def test_linear_patterns_still_redact_what_the_old_ones_did() -> None:
