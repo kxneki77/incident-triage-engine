@@ -157,6 +157,7 @@ _PLANTED_SECRETS = [
     ("x-api-key: k-0f9e8d7c", "k-0f9e8d7c", "secret_assignment"),
     ('{"password": "two words"}', "two words", "secret_assignment"),
     ("password: 'quoted-s3cret'", "quoted-s3cret", "secret_assignment"),
+    ('password="unclosed-s3cret', "unclosed-s3cret", "secret_assignment"),
     ("Authorization: Basic dXNlcjpwYXNz", "dXNlcjpwYXNz", "auth_header"),
     ("Proxy-Authorization: Digest abc123digest", "abc123digest", "auth_header"),
     ("Set-Cookie: sid=0123456789abcdef; HttpOnly", "0123456789abcdef", "auth_header"),

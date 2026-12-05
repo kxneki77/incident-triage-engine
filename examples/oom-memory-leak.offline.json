@@ -263,8 +263,8 @@
         "line_end": 25,
         "sha256": "ba96af3f31a58036c17ec056976da6dd6b10c70d1c8a99234be7bc9d2bd5bccc"
       },
-      "destructive": false,
-      "requires_approval": false,
+      "destructive": true,
+      "requires_approval": true,
       "rationale": "Diagnose step of 'Memory leak ending in OOMKilled', the runbook that best matches C-87f2dee3.",
       "retrieval": {
         "score": 18.3233,

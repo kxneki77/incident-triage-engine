@@ -15,17 +15,13 @@ from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from pathlib import Path
 
+from triage.commands import is_destructive
 from triage.schema import InjectionFlag
 from triage.security import InjectionHit, scan_for_injection
 
 _HEADING = re.compile(r"^#{1,6}\s+(?P<text>.+?)\s*#*\s*$")
 _ITEM = re.compile(r"^\s*\d+[.)]\s+(?P<text>.*)$")
 _FENCE = re.compile(r"^(?P<indent>\s*)(?:```|~~~)")
-_DESTRUCTIVE = re.compile(
-    r"rollout\s+(?:undo|restart)|pg_terminate_backend|\bset\s+resources\b|\brm\s+-rf\b"
-    r"|\bscale\b.*--replicas[= ]0\b|\b(?:delete|drop|truncate|kill|patch|apply|renew|reboot)\b",
-    re.IGNORECASE,
-)
 
 
 @dataclass(frozen=True)
@@ -135,11 +131,6 @@ class _Draft:
 def slugify(text: str) -> str:
     """Lowercase `text` and join its words with hyphens, for stable step IDs."""
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-
-
-def is_destructive(command: str | None) -> bool:
-    """True when a command changes state (restart, rollback, delete, patch, terminate, ...)."""
-    return bool(command and _DESTRUCTIVE.search(command))
 
 
 def parse_front_matter(lines: list[str]) -> tuple[dict[str, str], int]:

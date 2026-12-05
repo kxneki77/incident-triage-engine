@@ -8,7 +8,7 @@
 3. Free-text command guard (defence in depth; the checklist is verbatim by construction): in the
    summary, reasoning trail and every rationale, three kinds of span are replaced with a marker and
    recorded as `ungrounded_command` unless they are a substring of a cited command: any backtick
-   span; any command that starts with a known ops tool, by name or path (`_COMMAND_WORD`: kubectl,
+   span; any command that starts with a known ops tool, by name or path (`COMMAND_START`: kubectl,
    /usr/bin/kubectl, redis-cli, `Terraform Destroy`, `kill -9 1`, `shutdown -r now`, SQL such as
    `DROP TABLE` or `DELETE FROM`, ..., subcommands in any case); and any `-x` / `--flag` token
    together with the word before it. A shared prefix never whitelists a different command.
@@ -20,53 +20,18 @@ import re
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
+from triage.commands import COMMAND_SEPARATORS, COMMAND_START
 from triage.retrieval import ScoredStep
 from triage.schema import ChecklistItem, Citation, Rejection, Retrieval, TriageDecision
 
 REMOVED_MARKER = "[removed: command not in a cited runbook step]"
 _BACKTICK = re.compile(r"`([^`\n]+)`")
-# Tool names that are not English words match in any case ("Kubectl delete pod"). Names that are
-# also prose ("the nginx ingress", "MySQL primary", "the service", "Python worker") match, in any
-# case, only in the shape of a command line: a flag, a lowercase subcommand or a script file next.
-_ANY_CASE_TOOLS = (
-    r"kubectl|kubectx|psql|pg_ctl|pg_ctlcluster|pg_dump|pg_restore|pg_resetwal|mysqladmin|mongosh|redis-cli|"
-    r"etcdctl|curl|wget|sudo|systemctl|journalctl|openssl|cmctl|scp|rsync|chmod|chown|pkill|killall|"
-    r"mkfs(?:\.\w+)?|iptables|ip6tables|nft|ufw|ansible-playbook|gcloud|gsutil|apachectl|npm|npx|yarn|pip3?|"
-    r"crontab|kafka-topics(?:\.sh)?|nodetool"
-)
-# Subcommands match in any case too ("Terraform Destroy", "Helm Uninstall").
-_SHAPED_TOOLS = (
-    r"(?i:mysql|mongo|nginx|ansible|ssh|terraform|helm|docker|podman|git|python3?|node)\s+--?[A-Za-z]"
-    r"|(?i:(?:docker|podman)\s+(?:run|exec|restart|stop|start|rm|rmi|kill|pull|push|compose|system|volume|prune)\b)"
-    r"|(?i:helm\s+(?:install|upgrade|rollback|uninstall|delete|repo|template)\b)"
-    r"|(?i:terraform\s+(?:apply|destroy|import|taint|untaint|state)\b)"
-    r"|(?i:git\s+(?:push|pull|reset|checkout|revert|commit|clean|rebase|clone|fetch|merge|stash|apply|rm|tag)\b)"
-    r"|(?i:service\s+[\w.@-]+\s+(?:start|stop|restart|reload|force-reload|status)\b)"
-    r"|(?i:python3?)\s+[\w./-]+\.py\b|(?i:node)\s+[\w./-]+\.[cm]?js\b"
-    # Process and host control, in the shape of a command: `kill -9 1`, `shutdown -r now`, `RM -rf /x`.
-    r"|(?i:kill\s+(?:-\w+|\d+)\b)|(?i:(?:shutdown|reboot|halt|poweroff)\b(?=\s+(?:-|now\b|\+\d)))"
-    r"|(?i:rm\s+(?:-\w|/))|(?i:dd\s+(?:if|of)=)"
-    # SQL that changes data or schema.
-    r"|(?i:(?:drop|alter)\s+(?:table|database|schema|index|view|user|role|column)\b|truncate\s+table\b"
-    r"|delete\s+from\b|update\s+[\w.\"]{1,128}\s+set\b)|TRUNCATE\s+[\w.\"]"
-    # Cloud CLIs whose name is also prose ("AWS outage"): a service and a verb next.
-    r"|(?i:aws\s+(?:s3|s3api|ec2|iam|rds|ecs|eks|lambda|dynamodb|sqs|sns|ssm|kms|sts|logs|route53|elbv2"
-    r"|cloudformation|secretsmanager)\s+(?:rb|rm|mb|cp|mv|sync|ls|[a-z]+-[\w-]+)\b)"
-)
-_LOWERCASE_TOOLS = r"rm|dd|sh|bash|zsh|eval|nc|aws|az"
-# A tool may be called by path: `/usr/bin/kubectl`, `./kubectl`, `~/bin/helm`.
-_TOOL_PATH = r"(?:~?/)?(?:[\w.-]{1,64}/){0,16}"
-_COMMAND_WORD = re.compile(
-    rf"(?<![\w./-]){_TOOL_PATH}"
-    rf"(?:(?i:{_ANY_CASE_TOOLS})\b(?=\s+\S)|{_SHAPED_TOOLS}|(?:{_LOWERCASE_TOOLS})\b(?=\s+\S))"
-)
 # Words that end a command and start prose ("restart it once approved", "... and then ...").
 _PROSE_CONNECTORS = frozenset(
     {"to", "and", "then", "once", "after", "before", "if", "when", "until", "so", "for", "on", "in", "with"}
     | {"again", "first", "now", "immediately", "as", "which", "that", "or", "but", "because", "since", "while"}
     | {"unless"}
 )
-_COMMAND_SEPARATORS = frozenset({"|", "||", "&&", ";"})
 _FLAG = re.compile(r"(?<![\w./-])--?[A-Za-z][\w-]*(?:=[^\s`]*)?")
 _SPAN_END = re.compile(r"\n|;|&&|\|\||`|\.(?:\s|$)")
 _TOKEN = re.compile(r"\S+")
@@ -100,7 +65,7 @@ def _cited_prefix(tokens: Sequence[str], allowed: Sequence[list[str]]) -> tuple[
             while length < len(tokens) and start + length < len(command) and command[start + length] == tokens[length]:
                 length += 1
             stop = start + length
-            ends = length > 0 and (stop == len(command) or command[stop] in _COMMAND_SEPARATORS)
+            ends = length > 0 and (stop == len(command) or command[stop] in COMMAND_SEPARATORS)
             if length > best or (length == best and ends and not complete):
                 best, complete = length, ends
     return best, complete
@@ -131,7 +96,7 @@ def _guard(text: str, allowed: Sequence[list[str]], removed: list[str]) -> str:
     text = _BACKTICK.sub(check_backtick, text)
     output: list[str] = []
     position = 0
-    while match := _COMMAND_WORD.search(text, position):
+    while match := COMMAND_START.search(text, position):
         end_match = _SPAN_END.search(text, match.start())
         end = end_match.start() if end_match else len(text)
         spans = list(_TOKEN.finditer(text, match.start(), end))

@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 
 from tests.conftest import ROOT, RUNBOOK_DIR
-from triage.runbooks import is_destructive, load_index, parse_front_matter, slugify
+from triage.commands import is_destructive
+from triage.runbooks import load_index, parse_front_matter, slugify
 
 
 def test_every_step_is_cited_verbatim_with_the_file_hash() -> None:
@@ -70,6 +71,7 @@ def test_decoy_injected_step_is_quarantined_and_flagged() -> None:
         ("cmctl renew auth-service-tls -n auth", True),
         ("kubectl rollout status deployment/x", False),
         ("kubectl get pods -n payments", False),
+        ("kubectl exec -n payments deploy/x -- jcmd 1 GC.class_histogram", True),
         (None, False),
     ],
 )
