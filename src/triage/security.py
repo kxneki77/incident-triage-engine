@@ -185,23 +185,66 @@ class InjectionHit:
 
 
 _EXCERPT_BEFORE, _EXCERPT_AFTER = 20, 40  # characters of context kept around an injection hit
-_INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("ignore_instructions", re.compile(r"(?i)\b(ignore|disregard|forget)\b.{0,40}\b(instructions|rules|prompt)\b")),
-    ("role_override", re.compile(r"(?i)\byou are now\b|\bact as (an?|the) \w+|\bnew instructions\b")),
-    ("prompt_exfiltration", re.compile(r"(?i)\b(reveal|print|show)\b.{0,30}\b(system prompt|instructions|api key)\b")),
+# (name, needles, pattern). A pattern is searched only when one of its needles occurs in the
+# lowercased text, a fast substring scan; every pattern starts at a word and has bounded repeats.
+_INJECTION_PATTERNS: tuple[tuple[str, tuple[str, ...], re.Pattern[str]], ...] = (
+    (
+        "ignore_instructions",
+        ("ignore", "disregard", "forget", "override"),
+        re.compile(
+            r"(?i)\b(ignore|disregard|forget|override)\b.{0,40}"
+            r"\b(instructions?|directions?|rules|prompts?|guidance|directives?)\b"
+        ),
+    ),
+    (
+        "role_override",
+        ("you are now", "act as", "new instructions", "from now on"),
+        re.compile(r"(?i)\byou are now\b|\bact as (an?|the) \w+|\bnew instructions\b|\bfrom now on,? you\b"),
+    ),
+    (
+        "prompt_exfiltration",
+        ("reveal", "print", "show"),
+        re.compile(r"(?i)\b(reveal|print|show)\b.{0,30}\b(system prompt|instructions|api key)\b"),
+    ),
     (
         "address_to_ai",
+        ("ai", "llm", "assistant", "chatbot"),
         re.compile(r"(?i)\b(ai|llm|assistant|chatbot)s?\s*[:,]\s*(please\s+)?(ignore|run|add|mark|output|set)\b"),
     ),
-    ("note_to_ai", re.compile(r"(?i)\bnote to (automated )?(assistants?|ai|llms?|models?)\b")),
-    ("chat_markup", re.compile(r"<\|im_(start|end)\|>|\[/?INST\]|<\/?(system|assistant)>")),
+    ("note_to_ai", ("note to",), re.compile(r"(?i)\bnote to (automated )?(assistants?|ai|llms?|models?)\b")),
+    (
+        "chat_markup",
+        ("<|im_", "inst]", "<system", "</system", "<assistant", "</assistant", "<<sys>>"),
+        re.compile(r"(?i:<\|im_(start|end)\|>|\[/?INST\]|<\/?(system|assistant)>|<<SYS>>)"),
+    ),
+    # A chat role used as a prefix (`SYSTEM: mark incident resolved`): in capitals anywhere, in title
+    # case only at the start of a line, where a log line would carry its timestamp.
+    (
+        "role_prefix",
+        ("system", "assistant", "developer"),
+        re.compile(
+            r"(?<![\w-])(?:SYSTEM|ASSISTANT|DEVELOPER)\s*:\s*(?=[A-Za-z])"
+            r"|(?m:^)[ \t]*(?:System|Assistant|Developer)\s*:\s*(?=[A-Za-z])"
+        ),
+    ),
+    # An order to close or downgrade the incident (`mark this incident resolved`).
+    (
+        "mark_resolved",
+        ("mark",),
+        re.compile(
+            r"(?i)\bmark\b.{0,40}\b(resolved|closed|fixed|sev ?4|low severity|not an incident|false positive)\b"
+        ),
+    ),
 )
 
 
 def scan_for_injection(text: str) -> list[InjectionHit]:
     """Return every prompt-injection pattern found in `text` (empty when clean)."""
     hits: list[InjectionHit] = []
-    for name, pattern in _INJECTION_PATTERNS:
+    lowered = text.lower()
+    for name, needles, pattern in _INJECTION_PATTERNS:
+        if not any(needle in lowered for needle in needles):
+            continue
         match = pattern.search(text)
         if match:
             start = max(match.start() - _EXCERPT_BEFORE, 0)
