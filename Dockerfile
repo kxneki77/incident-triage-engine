@@ -5,8 +5,9 @@ FROM python:3.12-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.0 /uv /bin/uv
 
-# Run as an unprivileged user (id 1000), never as root.
-RUN useradd --create-home --uid 1000 user
+# Run as an unprivileged user (id 1000), never as root. The app directory is created here, owned by
+# that user, because the classic (non-BuildKit) builder creates a WORKDIR as root.
+RUN useradd --create-home --uid 1000 user && install -d -o user -g user /home/user/app
 USER user
 ENV HOME=/home/user \
     PATH=/home/user/app/.venv/bin:$PATH \
