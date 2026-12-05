@@ -186,6 +186,25 @@ def report_id(logs_sha256: str, runbooks_sha256: str, context: UserContext) -> s
     return "INC-" + hashlib.sha256(material.encode()).hexdigest()[:16]
 
 
+def _unread_failures_header(unread_failures: Sequence[LogRecord]) -> tuple[Incident, Escalation]:
+    """The SEV3 `escalate` header for unread lines that mention failures: a human must read them."""
+    lines = [record.line_start for record in unread_failures]
+    incident = Incident(
+        title=incident_title("unknown", unread_failures[0].message, "", TITLE_CHARS),
+        severity="SEV3",
+        severity_rule=f"SEV3: no parsed signal, but {len(lines)} unread log line(s) mention failures",
+        status="escalate",
+        affected_services=[],
+        time_window=TimeWindow(start=None, end=None),
+    )
+    reason = (
+        f"{len(lines)} log line(s) in a format the engine does not read mention failures (lines "
+        f"{', '.join(map(str, lines[:_UNREAD_LINES_SHOWN]))}{' ...' if len(lines) > _UNREAD_LINES_SHOWN else ''}). "
+        "A human must read them; no root cause or runbook was chosen."
+    )
+    return incident, Escalation(required=True, reason=reason, owner_hint=None)
+
+
 def _no_incident(
     inputs: Inputs,
     noise_stats: NoiseStats,
@@ -199,21 +218,7 @@ def _no_incident(
     format the engine does not know, so the report escalates to a human instead of an all-clear.
     """
     if unread_failures:
-        lines = [record.line_start for record in unread_failures]
-        incident = Incident(
-            title=incident_title("unknown", unread_failures[0].message, "", TITLE_CHARS),
-            severity="SEV3",
-            severity_rule=f"SEV3: no parsed signal, but {len(lines)} unread log line(s) mention failures",
-            status="escalate",
-            affected_services=[],
-            time_window=TimeWindow(start=None, end=None),
-        )
-        reason = (
-            f"{len(lines)} log line(s) in a format the engine does not read mention failures (lines "
-            f"{', '.join(map(str, lines[:_UNREAD_LINES_SHOWN]))}{' ...' if len(lines) > _UNREAD_LINES_SHOWN else ''}). "
-            "A human must read them; no root cause or runbook was chosen."
-        )
-        escalation = Escalation(required=True, reason=reason, owner_hint=None)
+        incident, escalation = _unread_failures_header(unread_failures)
     else:
         incident = Incident(
             title="No incident signal found",
