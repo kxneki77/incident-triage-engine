@@ -1,4 +1,22 @@
-# Incident Triage Engine: build spec v1 (for approval)
+# Incident Triage Engine: build spec v1.2 (approved)
+
+## v1.2 changes (5 Dec 2026, after a cold AI-judge review; approved by Chaital)
+**Added**
+- Gemini's response schema is built per request: `TriageDecision`'s JSON schema with `enum` lists holding only the cluster IDs and step IDs it was shown, so it cannot return an unknown ID. The post-check stays as a second guard.
+- Free-text command guard: `root_cause.summary`, `reasoning_trail` and each `rationale` are scanned; any command-like text that is not part of a cited runbook step is removed and recorded under `grounding.rejected`.
+- Root-cause evidence cites exact log line numbers. Runbooks are scanned for prompt injection too; a flagged step is quarantined and never offered to the AI.
+- Committed example reports (`examples/*.json`) and a signed webhook sample, because the judge reads files.
+- One scenario where the earliest error is a symptom, not the cause, so the eval shows what the AI adds over the offline heuristic.
+- Honest determinism: byte-identical output is claimed for offline mode only. Latency stays out of the report body.
+
+**Cut**
+- Parameter hints (untrusted log text placed next to commands is an injection path).
+- Scenarios 6 to 4, runbooks 8 to 5 (one decoy runbook that also carries an injected instruction).
+- `docs/ARCHITECTURE.md` folded into the README.
+
+**Kept against the review:** the mockup approval gate (shown while the backend builds, so it costs no build time), the 90% coverage target, and the Hugging Face Space as the free host (the portal needs only the repo link).
+
+**Deadline:** 6 Dec 2026, 00:01 IST.
 
 **Vertical:** Challenge 1, AI Incident Triage Engine.
 **Persona:** an on-call SRE paged at 3 a.m. with a 10,000-line log dump from several services and a folder of team runbooks. They need to know what broke, why, and what to run, with proof, in under a minute. A downstream tool (PagerDuty, Slack) receives the same report as JSON through a webhook.
