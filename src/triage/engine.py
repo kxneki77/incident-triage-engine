@@ -330,7 +330,7 @@ def triage(
         return _no_incident(inputs, noise_stats, security, signal, unread)
 
     root_scores = retrieve(index, offline_root_cluster)
-    offline = offline_decision(correlation, root_scores)
+    offline = offline_decision(correlation, root_scores, context)
     candidates = _candidates(index, signal, offline)
     case = TriageCase(tuple(signal), correlation, tuple(candidates), context, offline)
     decision, usage, fallback_reason = _decide(reasoner, case)

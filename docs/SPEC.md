@@ -7,7 +7,7 @@ This is the design record. The [README](../README.md) is the current truth: the 
 - **v1.2 (5 Dec 2026).** Added per-request `enum` schemas, the free-text command guard, log line numbers in evidence, runbook injection scanning, committed example reports. Cut parameter hints, two scenarios, three runbooks and `docs/ARCHITECTURE.md` (folded into the README).
 
 ## Problem and persona
-**Challenge 1, AI Incident Triage Engine** (PromptWars, Hack2skill × Google). An on-call SRE is paged at 3 a.m. with thousands of log lines from several services and a folder of team runbooks. They need to know what broke, why and what to run, with proof, in under a minute. A downstream tool (PagerDuty, Slack) receives the same report as JSON through a signed webhook.
+**Challenge 1, AI Incident Triage Engine** (PromptWars, Hack2skill × Google). An on-call SRE is paged at 3 a.m. with thousands of log lines from several services and a folder of team runbooks. They need to know what broke, why and what to run, with proof: in seconds offline, while Gemini adds 20 to 90 s. A downstream tool (PagerDuty, Slack) receives the same report as JSON through a signed webhook.
 
 ## The three focus points
 
@@ -28,7 +28,7 @@ This is the design record. The [README](../README.md) is the current truth: the 
 8. **Deliver:** the same JSON through the API (`api.create_app`), the CLI (`cli.main`) and an HMAC-SHA256-signed webhook whose URL comes only from the environment.
 
 ## User context
-Optional: environment, affected service, change note and time window. They change severity, approval gates, which chain is primary and the analysed window.
+Optional: environment, affected service, change note and time window. They change severity, approval gates, which chain is primary and the analysed window. A change note that names a chain service is quoted in the offline trail and adds 0.1 confidence when the logs record a change event; Gemini also reads the note.
 
 ## Report v1 (top-level fields)
 `schema_version`, `report_id`, `inputs`, `mode`, `fallback_reason`, `incident`, `root_cause`, `timeline`, `signal_clusters`, `remediation_checklist` (each with `citation` and `retrieval`), `noise_stats`, `grounding`, `security`, `escalation`, `llm_usage`. Full schema: `schema/incident_report.v1.json`.

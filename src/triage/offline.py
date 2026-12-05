@@ -12,12 +12,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from triage.correlate import Correlation
+from triage.correlate import Correlation, mentions
 from triage.noise import Cluster
 from triage.retrieval import MATCH_THRESHOLD, RunbookMatch, ScoredStep, best_runbook
-from triage.schema import SelectedStep, TriageDecision
+from triage.schema import SelectedStep, TriageDecision, UserContext
 
 _SAMPLE_CHARS = 160
+_NOTE_CHARS = 160
 
 
 def _describe(cluster: Cluster) -> str:
@@ -42,6 +43,14 @@ def offline_root(correlation: Correlation) -> Cluster | None:
     return next((cluster for cluster in correlation.chain if cluster.stack), earliest)
 
 
+def change_note_service(correlation: Correlation, context: UserContext) -> str | None:
+    """The first chain service that the operator's change note names as a whole word, if any."""
+    note = context.change_note
+    if not note:
+        return None
+    return next((service for service in correlation.services if service != "unknown" and mentions(note, service)), None)
+
+
 def _summary(root: Cluster, correlation: Correlation, match: RunbookMatch | None) -> str:
     """One or two sentences on what broke, quoting the root's first log line."""
     sample = root.first.message[:_SAMPLE_CHARS]
@@ -53,8 +62,8 @@ def _summary(root: Cluster, correlation: Correlation, match: RunbookMatch | None
     return f"First stack trace in the incident chain: {root.service} logged '{sample}'.{linked}{fix}"
 
 
-def _trail(correlation: Correlation, root: Cluster, match: RunbookMatch | None) -> list[str]:
-    """The evidence trail: earliest signal, root choice, links used, red herrings, runbook choice."""
+def _trail(correlation: Correlation, root: Cluster, match: RunbookMatch | None, context: UserContext) -> list[str]:
+    """The evidence trail: earliest signal, root choice, change note, links, red herrings, runbook choice."""
     earliest = correlation.earliest or root
     trail = [f"Earliest signal in the incident chain: {_describe(earliest)}."]
     if root is not earliest:
@@ -62,6 +71,10 @@ def _trail(correlation: Correlation, root: Cluster, match: RunbookMatch | None) 
             f"Root cause: {_describe(root)}, the first cluster with a stack trace. {earliest.cluster_id} "
             f"[{earliest.service}] has no stack trace and is not a change event, so it is read as a symptom."
         )
+    if noted := change_note_service(correlation, context):
+        note = (context.change_note or "")[:_NOTE_CHARS]
+        corroborated = " and the logs record a change event" if _has_change(correlation) else ""
+        trail.append(f"Operator change note names {noted}{corroborated}: '{note}'.")
     if correlation.links:
         joined = "; ".join(f"{link.source}~{link.target} ({', '.join(link.reasons)})" for link in correlation.links)
         trail.append(f"Linked by: {joined}.")
@@ -75,23 +88,35 @@ def _trail(correlation: Correlation, root: Cluster, match: RunbookMatch | None) 
     return trail
 
 
-def _confidence(correlation: Correlation, root: Cluster, match: RunbookMatch | None) -> float:
+def _has_change(correlation: Correlation) -> bool:
+    """True when the chain holds a change event (a deploy or config rollout)."""
+    return any(cluster.is_change for cluster in correlation.chain)
+
+
+def _confidence(correlation: Correlation, root: Cluster, match: RunbookMatch | None, context: UserContext) -> float:
     """A stated heuristic: base 0.4, +0.2 runbook match, +0.1 stack trace, +0.1 linked chain, -0.1 when
-    the root is not the earliest cluster (an inference, not an observation)."""
+    the root is not the earliest cluster (an inference, not an observation), +0.1 when the operator's
+    change note names a chain service and the logs record a change event (two sources agree)."""
     confidence = 0.4
     confidence += 0.2 if match else 0.0
     confidence += 0.1 if root.stack else 0.0
     confidence += 0.1 if len(correlation.chain) > 1 else 0.0
     confidence -= 0.1 if root is not correlation.earliest else 0.0
-    return round(confidence, 2)
+    confidence += 0.1 if change_note_service(correlation, context) and _has_change(correlation) else 0.0
+    return round(min(confidence, 1.0), 2)
 
 
-def offline_decision(correlation: Correlation, root_scores: Sequence[ScoredStep]) -> TriageDecision:
+def offline_decision(
+    correlation: Correlation, root_scores: Sequence[ScoredStep], context: UserContext | None = None
+) -> TriageDecision:
     """Decide deterministically: `offline_root` as the root, the best runbook's steps in order.
 
-    `root_scores` is the retrieval result for that root (every usable step, best first).
+    `root_scores` is the retrieval result for that root (every usable step, best first). A change
+    note that names a chain service is quoted in the trail, and raises confidence when the logs
+    also record a change event.
     Raises `ValueError` when there is no root (no signal), since there is nothing to decide.
     """
+    context = context or UserContext()
     root = offline_root(correlation)
     if root is None:
         raise ValueError("no signal clusters: nothing to decide")
@@ -110,7 +135,7 @@ def offline_decision(correlation: Correlation, root_scores: Sequence[ScoredStep]
     return TriageDecision(
         root_cause_cluster_id=root.cluster_id,
         summary=_summary(root, correlation, match)[:600],
-        reasoning_trail=_trail(correlation, root, match)[:6],
+        reasoning_trail=_trail(correlation, root, match, context)[:6],
         selected_steps=selected[:12],
-        confidence=_confidence(correlation, root, match),
+        confidence=_confidence(correlation, root, match, context),
     )

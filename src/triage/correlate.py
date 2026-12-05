@@ -62,7 +62,7 @@ def _text(cluster: Cluster) -> str:
     return " ".join([cluster.template, cluster.first.message, *cluster.stack])
 
 
-def _mentions(text: str, service: str) -> bool:
+def mentions(text: str, service: str) -> bool:
     """True when `text` names `service` as a whole word (hyphens count as part of the name)."""
     return bool(re.search(rf"(?<![\w-]){re.escape(service)}(?![\w-])", text))
 
@@ -83,7 +83,7 @@ def link_reasons(left: Cluster, right: Cluster) -> tuple[str, ...]:
     if left.trace_ids & right.trace_ids:
         reasons.append("shared trace IDs")
     named = left.service != right.service and "unknown" not in (left.service, right.service)
-    if named and (_mentions(_text(left), right.service) or _mentions(_text(right), left.service)):
+    if named and (mentions(_text(left), right.service) or mentions(_text(right), left.service)):
         reasons.append("service mention")
     if left.service == right.service and _within_window(left, right):
         reasons.append(f"same service within {SAME_SERVICE_WINDOW_S}s")

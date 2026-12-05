@@ -324,3 +324,18 @@ def test_unread_lines_with_failure_words_escalate_instead_of_an_all_clear() -> N
     assert report.root_cause is None and report.remediation_checklist == []
     quiet = triage("all quiet\nnothing to see\n", RUNBOOK_DIR)
     assert (quiet.incident.status, quiet.incident.severity) == ("no_incident", "SEV4")
+
+
+def test_a_change_note_naming_a_chain_service_is_cited_and_raises_confidence() -> None:
+    log = (ROOT / "samples" / "bad-deploy-config.log").read_text(encoding="utf-8")
+    plain = triage(log, RUNBOOK_DIR)
+    noted = triage(log, RUNBOOK_DIR, UserContext(change_note="Rolled out a new config for inventory-service at 02:00"))
+    assert plain.root_cause is not None and noted.root_cause is not None
+    assert not any("change note" in line for line in plain.root_cause.reasoning_trail)
+    assert any(
+        line.startswith("Operator change note names inventory-service and the logs record a change event")
+        for line in noted.root_cause.reasoning_trail
+    )
+    assert noted.root_cause.confidence == round(plain.root_cause.confidence + 0.1, 2)
+    elsewhere = triage(log, RUNBOOK_DIR, UserContext(change_note="Rotated keys on billing-api"))
+    assert elsewhere.root_cause is not None and elsewhere.root_cause.confidence == plain.root_cause.confidence
