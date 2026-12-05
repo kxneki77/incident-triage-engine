@@ -155,6 +155,12 @@ def _parse_text_line(line: str, line_no: int) -> LogRecord | None:
     )
 
 
+def _logfmt_message(pairs: dict[str, str], line: str) -> str:
+    """The `msg` (or `message`) value followed by every non-metadata pair; the whole line if both are empty."""
+    extra = " ".join(f"{key}={value}" for key, value in pairs.items() if key not in _LOGFMT_META)
+    return " ".join(part for part in (pairs.get("msg") or pairs.get("message") or "", extra) if part) or line
+
+
 def _parse_logfmt_line(line: str, line_no: int) -> LogRecord | None:
     """Parse a logfmt line that names its level (`level=error`); None otherwise."""
     pairs = {key.lower(): value.strip('"') for key, value in _LOGFMT_PAIR.findall(line)}
@@ -162,8 +168,6 @@ def _parse_logfmt_line(line: str, line_no: int) -> LogRecord | None:
     if level_raw is None:
         return None
     ts_text = pairs.get("ts") or pairs.get("time") or pairs.get("timestamp")
-    extra = " ".join(f"{key}={value}" for key, value in pairs.items() if key not in _LOGFMT_META)
-    message = " ".join(part for part in (pairs.get("msg") or pairs.get("message") or "", extra) if part) or line
     trace = _TRACE_ID.search(line)
     return LogRecord(
         line_start=line_no,
@@ -171,18 +175,25 @@ def _parse_logfmt_line(line: str, line_no: int) -> LogRecord | None:
         ts_text=ts_text,
         level=normalize_level(level_raw),
         service=pairs.get("service") or pairs.get("app") or "unknown",
-        message=message,
+        message=_logfmt_message(pairs, line),
         trace_id=trace.group(1) if trace else None,
     )
+
+
+def _parse_klog_line(line: str, line_no: int) -> LogRecord | None:
+    """Parse a klog line (`E1205 10:00:01.5 7 pool.go:42] message`), named by its Go file; None otherwise."""
+    klog = _KLOG.match(line)
+    if not klog:
+        return None
+    letter, source, message = klog.groups()
+    return LogRecord(line_no, None, None, _KLOG_LEVELS[letter], source, message)
 
 
 def _parse_fallback_line(line: str, line_no: int) -> LogRecord | None:
     """Read the level and service of a klog, logfmt, syslog or level-token line; None if none applies."""
     stripped = line.strip()
-    klog = _KLOG.match(stripped)
-    if klog:
-        letter, source, message = klog.groups()
-        return LogRecord(line_no, None, None, _KLOG_LEVELS[letter], source, message)
+    if (record := _parse_klog_line(stripped, line_no)) is not None:
+        return record
     if "=" in stripped and (record := _parse_logfmt_line(stripped, line_no)):
         return record
     tag = _SYSLOG_TAG.search(stripped)
