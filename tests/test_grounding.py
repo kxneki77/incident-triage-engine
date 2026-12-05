@@ -112,3 +112,47 @@ def test_a_command_from_an_unselected_step_is_not_allowed() -> None:
     decision = _decision(["db-connection-pool#diagnose-1"], summary=f"Then run `{RESTART}`.")
     result = ground(decision, _candidates(), {"C-root"}, "C-root")
     assert REMOVED_MARKER in result.summary
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "then Kubectl delete pod web-1",
+        "Reload it: nginx -s reload",
+        "Clear the cache with redis-cli FLUSHALL",
+        "Then pg_ctl restart -D /var/lib/pg",
+        "Finally python3 fix.py --force",
+        "Run journalctl -u orders-api",
+        "Use git reset --hard HEAD~1",
+        "Run mysql -u root -e 'DROP DATABASE orders'",
+        "Try aws rds reboot-db-instance --db-instance-identifier orders",
+        "gcloud sql instances restart orders-db",
+        "Terraform destroy -auto-approve",
+        "ansible-playbook fix.yml",
+        "iptables -F",
+        "service nginx restart",
+        "Run npm install left-pad",
+        "Then frobnicate --purge-all now",
+    ],
+)
+def test_ops_tool_commands_in_any_case_and_unknown_flags_are_removed(text: str) -> None:
+    cleaned, removed = guard_free_text(text, [RESTART])
+    assert REMOVED_MARKER in cleaned and removed
+    for word in ("delete", "-s", "FLUSHALL", "-D", "--force", "-u", "--hard", "DROP", "reboot", "restart", "destroy"):
+        assert word not in cleaned
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The nginx ingress returned 502 for orders-api.",
+        "MySQL primary failed over; AWS RDS endpoint timed out.",
+        "The orders-api service exhausted its pool after the OOM kill.",
+        "Docker daemon and the Python worker were healthy; the node - not the pod - ran out of memory.",
+        "Helm release failed after the Terraform plan; git history shows a deploy.",
+        f"Run {RESTART} to release leaked connections; -n shop is the namespace.",
+        "A non-blocking re-run fixed it, e.g. -5% errors.",
+    ],
+)
+def test_prose_that_names_tools_is_kept(text: str) -> None:
+    assert guard_free_text(text, [RESTART]) == (text, [])

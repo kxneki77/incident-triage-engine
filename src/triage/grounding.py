@@ -5,9 +5,11 @@
    (`unknown_cluster_id`).
 2. Verbatim copy: each checklist item's `action` and `command` are copied from the parsed
    runbook step, with a citation (file, section, line range, SHA-256). The AI never writes them.
-3. Free-text command guard: in the summary, reasoning trail and every rationale, any backtick
-   span or shell-like command that is not part of a cited command is replaced with a marker
-   and recorded as `ungrounded_command`.
+3. Free-text command guard: in the summary, reasoning trail and every rationale, three kinds of
+   span are replaced with a marker and recorded as `ungrounded_command` unless they are part of
+   a cited command: any backtick span; any command that starts with a known ops tool
+   (`_COMMAND_WORD`: kubectl, redis-cli, pg_ctl, nginx -s, git reset, python3 x.py, ..., matched
+   in any case); and any `-x` / `--flag` token together with the word before it.
 """
 
 from __future__ import annotations
@@ -21,10 +23,29 @@ from triage.schema import ChecklistItem, Citation, Rejection, Retrieval, TriageD
 
 REMOVED_MARKER = "[removed: command not in a cited runbook step]"
 _BACKTICK = re.compile(r"`([^`\n]+)`")
-_COMMAND_WORD = re.compile(
-    r"(?<![\w./-])(?:kubectl|psql|mysql|curl|wget|rm|sudo|systemctl|docker|helm|openssl|cmctl|ssh|scp|"
-    r"chmod|chown|pkill|killall|dd|mkfs|iptables|terraform|gcloud|aws|bash|sh|eval|nc)\b(?=\s+\S)"
+# Tool names that are not English words match in any case ("Kubectl delete pod"). Names that are
+# also prose ("the nginx ingress", "MySQL primary", "the service", "Python worker") match, in any
+# case, only in the shape of a command line: a flag, a lowercase subcommand or a script file next.
+_ANY_CASE_TOOLS = (
+    r"kubectl|kubectx|psql|pg_ctl|pg_ctlcluster|pg_dump|pg_restore|pg_resetwal|mysqladmin|mongosh|redis-cli|"
+    r"etcdctl|curl|wget|sudo|systemctl|journalctl|openssl|cmctl|scp|rsync|chmod|chown|pkill|killall|"
+    r"mkfs(?:\.\w+)?|iptables|ip6tables|nft|ufw|ansible-playbook|gcloud|gsutil|apachectl|npm|npx|yarn|pip3?|"
+    r"crontab|kafka-topics(?:\.sh)?|nodetool"
 )
+_SHAPED_TOOLS = (
+    r"(?i:mysql|mongo|nginx|ansible|ssh|terraform|helm|docker|podman|git|python3?|node)\s+--?[A-Za-z]"
+    r"|(?i:docker|podman)\s+(?:run|exec|restart|stop|start|rm|rmi|kill|pull|push|compose|system|volume|prune)\b"
+    r"|(?i:helm)\s+(?:install|upgrade|rollback|uninstall|delete|repo|template)\b"
+    r"|(?i:terraform)\s+(?:apply|destroy|import|taint|untaint)\b"
+    r"|(?i:git)\s+(?:push|pull|reset|checkout|revert|commit|clean|rebase|clone|fetch|merge|stash|apply|rm|tag)\b"
+    r"|(?i:service)\s+[\w.@-]+\s+(?:start|stop|restart|reload|force-reload|status)\b"
+    r"|(?i:python3?)\s+[\w./-]+\.py\b|(?i:node)\s+[\w./-]+\.[cm]?js\b"
+)
+_LOWERCASE_TOOLS = r"rm|dd|sh|bash|zsh|eval|nc|aws|az"
+_COMMAND_WORD = re.compile(
+    rf"(?<![\w./-])(?:(?i:{_ANY_CASE_TOOLS})\b(?=\s+\S)|{_SHAPED_TOOLS}|(?:{_LOWERCASE_TOOLS})\b(?=\s+\S))"
+)
+_FLAG = re.compile(r"(?<![\w./-])--?[A-Za-z][\w-]*(?:=[^\s`]*)?")
 _SPAN_END = re.compile(r"\n|;|&&|\|\||`|\.(?:\s|$)")
 _TOKEN = re.compile(r"\S+")
 _PROSE_WORD = re.compile(r"[A-Za-z][a-z]*")
@@ -89,6 +110,33 @@ def _guard(text: str, allowed: Sequence[list[str]], removed: list[str]) -> str:
             output.append(text[position : match.start()] + REMOVED_MARKER)
             removed.append(text[match.start() : end].strip())
             position = end
+    output.append(text[position:])
+    return _guard_flags("".join(output), allowed, removed)
+
+
+def _guard_flags(text: str, allowed: Sequence[list[str]], removed: list[str]) -> str:
+    """Remove each `-x` / `--flag` that no cited command contains, with the word before it and the rest of the clause.
+
+    This catches commands of tools no list names (`frobnicate --purge-all`).
+    """
+    allowed_tokens = {token for command in allowed for token in command}
+    output: list[str] = []
+    position = 0
+    while match := _FLAG.search(text, position):
+        if match.group(0).strip(_TRIM) in allowed_tokens:
+            output.append(text[position : match.end()])
+            position = match.end()
+            continue
+        before = text[position : match.start()]
+        head = before.rstrip()
+        start = match.start()
+        if head and len(head) < len(before) and not head.endswith(REMOVED_MARKER):
+            start = position + max(head.rfind(" "), head.rfind("\n"), head.rfind("\t")) + 1  # the word before
+        end_match = _SPAN_END.search(text, match.end())
+        end = end_match.start() if end_match else len(text)
+        output.append(text[position:start] + REMOVED_MARKER)
+        removed.append(text[start:end].strip())
+        position = end
     output.append(text[position:])
     return "".join(output)
 
