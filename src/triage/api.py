@@ -116,6 +116,7 @@ class HttpGuard:
         received = 0
 
         async def counted_receive() -> Message:
+            """Pass each body chunk through, refusing the request once it passes `max_body_bytes`."""
             nonlocal received
             message = await receive()
             if message["type"] == "http.request":
@@ -125,6 +126,7 @@ class HttpGuard:
             return message
 
         async def send_with_headers(message: Message) -> None:
+            """Add the security headers to the response start, then send the message on."""
             if message["type"] == "http.response.start":
                 MutableHeaders(scope=message).update(SECURITY_HEADERS)
             await send(message)

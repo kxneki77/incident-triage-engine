@@ -56,6 +56,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
     file_values = _read_dotenv(env_file if env_file is not None else REPO_ROOT / ".env")
 
     def get(name: str) -> str | None:
+        """The variable from the environment, else from `.env`; None when unset or empty."""
         value = os.environ.get(name) or file_values.get(name)
         return value or None
 

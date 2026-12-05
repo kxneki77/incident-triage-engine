@@ -152,6 +152,7 @@ def _redact_cards(text: str, counts: Counter[str]) -> str:
     """Replace Luhn-valid 13 to 19 digit numbers, leaving ordinary numbers alone."""
 
     def replace(match: re.Match[str]) -> str:
+        """Redact one candidate if it is a Luhn-valid card number; keep it otherwise."""
         digits = re.sub(r"\D", "", match.group(0))
         if _CARD_MIN_DIGITS <= len(digits) <= _CARD_MAX_DIGITS and _luhn_valid(digits):
             counts["card_number"] += 1

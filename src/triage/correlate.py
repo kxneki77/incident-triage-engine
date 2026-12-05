@@ -95,6 +95,7 @@ def _components(clusters: Sequence[Cluster], links: Sequence[Link]) -> list[list
     parent = {cluster.cluster_id: cluster.cluster_id for cluster in clusters}
 
     def find(node: str) -> str:
+        """Return the root of `node`, halving the path on the way up."""
         while parent[node] != node:
             parent[node] = parent[parent[node]]
             node = parent[node]

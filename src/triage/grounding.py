@@ -87,6 +87,7 @@ def _guard(text: str, allowed: Sequence[list[str]], removed: list[str]) -> str:
     """Replace every command-like span in `text` that is not part of a cited command."""
 
     def check_backtick(match: re.Match[str]) -> str:
+        """Keep a backticked span that is a whole cited command; record and remove any other."""
         tokens = _norm(match.group(1).split())
         if tokens and _cited_prefix(tokens, allowed)[0] == len(tokens):
             return match.group(0)
