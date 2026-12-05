@@ -32,7 +32,7 @@ jobs:
           uvx ruff@0.17.6 format --check .
 
       - name: Types (mypy --strict)
-        run: uv run mypy --strict src tests eval
+        run: uv run mypy --strict src tests eval examples
 
       - name: Security scan (bandit)
         run: uvx bandit@1.9.4 -r src

@@ -49,3 +49,11 @@ def test_every_module_function_the_readme_cites_exists() -> None:
         if not re.search(rf"^(?:class |def |    def ){name}\b|^{name}\s*[:=]", source, re.MULTILINE):
             missing.append(f"{module}.{name}")
     assert missing == []
+
+
+def test_readme_eval_table_is_copied_verbatim_from_the_results_file() -> None:
+    results = (ROOT / "eval" / "results.md").read_text(encoding="utf-8")
+    table = results[results.index("| Case | Mode |") : results.index("## 10,000-line logs")].strip()
+    assert table in README
+    commit = re.search(r"- Commit: `([0-9a-f]{7})`", results)
+    assert commit is not None and commit[1] in README
