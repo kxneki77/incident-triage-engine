@@ -9,7 +9,10 @@
    cluster IDs and step IDs shown, so the model cannot name anything else. `grounding.ground`
    still checks every ID afterwards (defence in depth).
 4. The reply is validated with `TriageDecision.model_validate_json`; an invalid reply is retried
-   once. A timeout or API error is not retried (it would double the wait). Either way
+   once. A `503 UNAVAILABLE` (the service is briefly overloaded; it answers in about 2 s) is
+   retried once after `UNAVAILABLE_BACKOFF_S`, only if at least `RETRY_MIN_BUDGET_S` of the
+   `GEMINI_TIMEOUT_S` budget is left, and the retry may use only what is left. A timeout, a `429`
+   or any other error is not retried (it would double the wait or burn quota). Either way
    `ReasonerError` carries a safe message (no key, no raw model text) and the engine falls back
    to the offline decision.
 5. Thinking runs at `THINKING_LEVEL` (LOW): the model only picks IDs, so the deeper levels add
@@ -19,7 +22,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+import time
+from collections.abc import Callable, Sequence
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -27,7 +32,7 @@ from google import genai
 from google.genai import errors, types
 from pydantic import ValidationError
 
-from triage.config import Settings
+from triage.config import DEFAULT_GEMINI_TIMEOUT_S, Settings
 from triage.engine import ReasonerError, ReasonerResult, TriageCase
 from triage.noise import Cluster
 from triage.retrieval import ScoredStep
@@ -40,6 +45,8 @@ ATTEMPTS = 2  # the first call plus one retry, used only when the reply is not a
 # Lowest level gemini-3.8-flash accepts (low, medium, high; MINIMAL returns an error). Its default
 # is MEDIUM. Source: https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.8 (checked 5 Dec 2026).
 THINKING_LEVEL = types.ThinkingLevel.LOW
+UNAVAILABLE_BACKOFF_S = 2.0  # wait before retrying a 503 UNAVAILABLE once
+RETRY_MIN_BUDGET_S = 10.0  # retry a 503 only if this much of the timeout budget is left after the backoff
 _SAMPLE_CHARS = 300
 _STACK_LINES = 5
 _LOG_LINES = 5
@@ -155,9 +162,20 @@ def _usage(model: str, responses: Sequence[types.GenerateContentResponse]) -> Ll
 class GeminiReasoner:
     """An `engine.Reasoner` backed by Gemini structured output; raises `ReasonerError` on any failure."""
 
-    def __init__(self, client: GeminiClient, model: str) -> None:
+    def __init__(
+        self,
+        client: GeminiClient,
+        model: str,
+        timeout_s: float = DEFAULT_GEMINI_TIMEOUT_S,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
         self._client = client
+        self._clock = clock
+        self._sleep = sleep
         self.model = model
+        self.timeout_s = timeout_s
         self.system_prompt = PROMPT_FILE.read_text(encoding="utf-8")
 
     def config(self, case: TriageCase) -> types.GenerateContentConfig:
@@ -191,14 +209,37 @@ class GeminiReasoner:
         raise ReasonerError(f"Gemini returned an invalid decision ({ATTEMPTS} attempts); offline decision used")
 
     def _call(self, contents: str, config: types.GenerateContentConfig) -> types.GenerateContentResponse:
-        """One request. A timeout or API error raises `ReasonerError` at once: retrying would double the wait."""
+        """One request, within the `timeout_s` budget. Only a 503 UNAVAILABLE is retried, once, if the budget allows."""
+        deadline = self._clock() + self.timeout_s
+        outcome = self._send(contents, config)
+        left_s = deadline - self._clock() - UNAVAILABLE_BACKOFF_S
+        retried = _is_unavailable(outcome) and left_s >= RETRY_MIN_BUDGET_S
+        if retried:
+            self._sleep(UNAVAILABLE_BACKOFF_S)
+            budget = config.model_copy(update={"http_options": types.HttpOptions(timeout=round(left_s * 1000))})
+            outcome = self._send(contents, budget)
+        if isinstance(outcome, Exception):
+            raise ReasonerError(f"{_failure(outcome)}{' (retried once)' if retried else ''}; offline decision used")
+        return outcome
+
+    def _send(self, contents: str, config: types.GenerateContentConfig) -> types.GenerateContentResponse | Exception:
+        """Send one request; return the error instead of raising it, so `_call` can decide on a retry."""
         try:
             return self._client.models.generate_content(model=self.model, contents=contents, config=config)
-        except errors.APIError as error:
-            failure = f"Gemini API error {error.code} {error.status or ''}".strip()
-        except Exception as error:  # network, timeout or SDK fault: report the type only, never the text
-            failure = f"Gemini call failed ({type(error).__name__})"
-        raise ReasonerError(f"{failure}; offline decision used")
+        except Exception as error:  # network, timeout, API or SDK fault: `_call` reports the type or code only
+            return error
+
+
+def _is_unavailable(outcome: object) -> bool:
+    """True for a `503 UNAVAILABLE` from the API, the one failure worth a retry."""
+    return isinstance(outcome, errors.APIError) and outcome.code == HTTPStatus.SERVICE_UNAVAILABLE
+
+
+def _failure(error: Exception) -> str:
+    """A safe description of a failed call: the API's code and status, or only the exception type, never its text."""
+    if isinstance(error, errors.APIError):
+        return f"Gemini API error {error.code} {error.status or ''}".strip()
+    return f"Gemini call failed ({type(error).__name__})"
 
 
 def gemini_reasoner(settings: Settings) -> GeminiReasoner | None:
@@ -207,4 +248,4 @@ def gemini_reasoner(settings: Settings) -> GeminiReasoner | None:
         return None
     timeout_ms = round(settings.gemini_timeout_s * 1000)
     client = genai.Client(api_key=settings.gemini_api_key, http_options=types.HttpOptions(timeout=timeout_ms))
-    return GeminiReasoner(client, settings.gemini_model)
+    return GeminiReasoner(client, settings.gemini_model, settings.gemini_timeout_s)

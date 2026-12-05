@@ -6,6 +6,7 @@ operator would get: the schema the model is held to, the prompt it reads, and th
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,14 @@ from tests.conftest import RUNBOOK_DIR
 from triage.config import load_settings
 from triage.engine import ReasonerResult, TriageCase, triage
 from triage.grounding import REMOVED_MARKER
-from triage.llm import ATTEMPTS, PROMPT_FILE, GeminiReasoner, decision_schema, gemini_reasoner
+from triage.llm import (
+    ATTEMPTS,
+    PROMPT_FILE,
+    UNAVAILABLE_BACKOFF_S,
+    GeminiReasoner,
+    decision_schema,
+    gemini_reasoner,
+)
 from triage.schema import IncidentReport, SelectedStep, TriageDecision
 from triage.security import FENCE_CLOSE, FENCE_OPEN
 
@@ -209,7 +217,7 @@ def test_malformed_json_twice_falls_back_to_offline_with_a_safe_reason() -> None
     ],
 )
 def test_api_failure_falls_back_at_once_without_leaking_the_key(failure: Exception, reason: str) -> None:
-    """A timeout or API error is not retried: one call, then the offline decision."""
+    """A timeout or a 429 is not retried: one call, then the offline decision."""
     report, models = _run(DB_POOL_LOG, failure, failure)
     assert len(models.calls) == 1
     assert report.mode == "offline" and report.fallback_reason == reason
@@ -220,6 +228,55 @@ def test_timeout_on_the_retry_falls_back_with_the_timeout_reason() -> None:
     report, models = _run(DB_POOL_LOG, _response("not json"), TimeoutError("read timed out"))
     assert len(models.calls) == ATTEMPTS
     assert report.fallback_reason == "Gemini call failed (TimeoutError); offline decision used"
+
+
+def _unavailable() -> errors.ServerError:
+    return errors.ServerError(503, {"error": {"code": 503, "message": "overloaded", "status": "UNAVAILABLE"}})
+
+
+def _run_with_budget(
+    timeout_s: float, *replies: types.GenerateContentResponse | Exception
+) -> tuple[IncidentReport, _FakeModels, list[float]]:
+    """Drive the reasoner with a clock that advances 1 s per reading and a sleep that only records."""
+    client = _FakeClient(*replies)
+    ticks = itertools.count(start=0.0, step=1.0)
+    slept: list[float] = []
+    reasoner = GeminiReasoner(client, MODEL, timeout_s, clock=lambda: next(ticks), sleep=slept.append)
+    return triage(DB_POOL_LOG, RUNBOOK_DIR, reasoner=reasoner), client.models, slept
+
+
+def test_unavailable_is_retried_once_within_the_timeout_budget() -> None:
+    hikari = _hikari_id()
+    report, models, slept = _run_with_budget(
+        90, _unavailable(), _response(_decision(hikari, ["db-connection-pool#diagnose-1"]))
+    )
+    assert report.mode == "llm" and report.fallback_reason is None
+    assert len(models.calls) == 2 and slept == [UNAVAILABLE_BACKOFF_S]
+    retry_options = models.calls[1].config.http_options
+    # 90 s budget, 1 s spent on the first call, 2 s of backoff: the retry may take the 87 s left.
+    assert retry_options is not None and retry_options.timeout == 87_000
+    assert models.calls[0].config.http_options is None
+
+
+def test_unavailable_twice_falls_back_and_says_it_was_retried() -> None:
+    report, models, slept = _run_with_budget(90, _unavailable(), _unavailable(), _unavailable())
+    assert len(models.calls) == 2 and slept == [UNAVAILABLE_BACKOFF_S]
+    assert report.mode == "offline"
+    assert report.fallback_reason == "Gemini API error 503 UNAVAILABLE (retried once); offline decision used"
+
+
+def test_unavailable_is_not_retried_when_the_budget_is_nearly_spent() -> None:
+    report, models, slept = _run_with_budget(12, _unavailable(), _unavailable())
+    assert len(models.calls) == 1 and slept == []
+    assert report.fallback_reason == "Gemini API error 503 UNAVAILABLE; offline decision used"
+
+
+def test_invalid_reply_after_an_unavailable_retry_keeps_its_own_retry() -> None:
+    hikari = _hikari_id()
+    valid = _response(_decision(hikari, ["db-connection-pool#diagnose-1"]))
+    report, models, slept = _run_with_budget(90, _unavailable(), _response("not json"), valid)
+    assert len(models.calls) == 3 and slept == [UNAVAILABLE_BACKOFF_S]
+    assert report.mode == "llm" and report.root_cause is not None and report.root_cause.cluster_id == hikari
 
 
 def test_log_injection_reaches_the_prompt_only_inside_fences() -> None:
@@ -273,8 +330,9 @@ def test_reasoner_comes_from_settings_only_when_a_key_is_set(monkeypatch: pytest
     assert gemini_reasoner(load_settings(missing)) is None
     monkeypatch.setenv("GEMINI_API_KEY", FAKE_KEY)
     monkeypatch.setenv("GEMINI_MODEL", MODEL)
+    monkeypatch.setenv("GEMINI_TIMEOUT_S", "45")
     reasoner = gemini_reasoner(load_settings(missing))
-    assert isinstance(reasoner, GeminiReasoner) and reasoner.model == MODEL
+    assert isinstance(reasoner, GeminiReasoner) and reasoner.model == MODEL and reasoner.timeout_s == 45
 
 
 def _schema_keys(node: Any) -> set[str]:
