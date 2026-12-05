@@ -1,0 +1,8 @@
+POST /hooks/incident HTTP/1.1
+Host: receiver.example.com
+Content-Type: application/json
+User-Agent: incident-triage-engine/1.0.0
+X-Triage-Timestamp: 1796437200
+X-Triage-Signature: sha256=4de09b6db4ec8596045639be531db7d231bc29cbd8f559bd88a35773e14fc7e8
+
+< ./body.json

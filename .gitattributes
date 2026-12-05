@@ -1,0 +1,2 @@
+# The webhook sample body is signed byte for byte: never convert its line endings.
+examples/webhook/body.json -text

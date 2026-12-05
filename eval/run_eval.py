@@ -1,0 +1,308 @@
+"""Evaluation harness: triage every sample incident, plus one with no matching runbook, and score each report.
+
+    uv run python -m eval.run_eval                         # offline, and Gemini too when a key is set
+    uv run python -m eval.run_eval --offline               # offline only (CI)
+    uv run python -m eval.run_eval --out eval/results.md   # also write the committed results file
+    uv run python -m eval.run_eval --gemini-timeout-s 120 --reports DIR   # longer HTTP deadline; keep reports
+
+Measured per case and mode:
+- root cause: the root cluster's text holds one of the scenario's `expected_root_terms`
+- runbook: every cited step comes from `expected_runbook`; the no-runbook case must escalate and cite nothing
+- citations: each action and command sits verbatim at the cited lines of the cited file, and the
+  file's SHA-256 matches the citation
+- schema: the report JSON round-trips through the strict `IncidentReport` model unchanged, and the
+  committed `schema/incident_report.v1.json` matches the models
+- noise removed, planted stack traces kept whole, latency and Gemini tokens
+
+Exit code 1 when a hard guarantee (schema or citations) fails in any mode. Root-cause accuracy is
+measured, not gated: the offline heuristic misses db-pool-exhaustion by design (see the README).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import time
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from google import genai
+from google.genai import types
+
+from samples.generate import SCENARIOS, STRESS_LINES, generate
+from triage.config import REPO_ROOT, Settings, load_settings
+from triage.engine import Reasoner, triage
+from triage.llm import TIMEOUT_MS, GeminiReasoner, gemini_reasoner
+from triage.runbooks import load_index
+from triage.schema import ChecklistItem, IncidentReport, export_json_schema
+
+RUNBOOK_DIR = REPO_ROOT / "runbooks"
+SAMPLES_DIR = REPO_ROOT / "samples"
+SCHEMA_FILE = REPO_ROOT / "schema" / "incident_report.v1.json"
+RESULTS_FILE = REPO_ROOT / "eval" / "results.md"
+NO_RUNBOOK_CASE = "disk-full-no-runbook"
+# A storage incident that none of the five runbooks covers: the engine must escalate, not invent a fix.
+DISK_FULL_LOG = """\
+2026-12-05T02:00:00.000Z INFO  [storage-node] compaction finished in 120ms
+2026-12-05T02:00:00.400Z INFO  [api-gateway] GET /api/catalog/12 200 14ms
+2026-12-05T02:00:01.000Z ERROR [storage-node] write failed: No space left on device /var/lib/data/segment-0001
+2026-12-05T02:00:02.100Z INFO  [kubelet] Liveness probe succeeded for pod storage-node-0
+2026-12-05T02:00:05.000Z ERROR [storage-node] write failed: No space left on device /var/lib/data/segment-0002
+2026-12-05T02:00:06.300Z INFO  [api-gateway] GET /api/cart/7 200 9ms
+2026-12-05T02:00:07.000Z INFO  [storage-node] health check ok
+"""
+
+
+@dataclass(frozen=True)
+class EvalCase:
+    """One log to triage and what a correct report must contain."""
+
+    name: str
+    log_text: str
+    expected_root_terms: tuple[str, ...]
+    expected_runbook: str | None  # None: no runbook applies, so the report must escalate
+    stacks: tuple[tuple[str, ...], ...]  # stack traces planted in the log
+
+
+@dataclass(frozen=True)
+class CaseResult:
+    """The scores of one case in one mode."""
+
+    case: str
+    mode: str
+    status: str
+    root_ok: bool
+    runbook_ok: bool
+    citations_ok: int
+    citations: int
+    schema_ok: bool
+    noise_removed_pct: float
+    stacks_kept: int
+    stacks: int
+    latency_ms: float
+    tokens: tuple[int, int] | None
+
+    @property
+    def guarantees_hold(self) -> bool:
+        """The hard guarantees: a valid schema and every citation verbatim."""
+        return self.schema_ok and self.citations_ok == self.citations
+
+
+def cases() -> list[EvalCase]:
+    """The four committed sample incidents, then the log no runbook covers."""
+    samples = [
+        EvalCase(
+            name=scenario.name,
+            log_text=(SAMPLES_DIR / f"{scenario.name}.log").read_text(encoding="utf-8"),
+            expected_root_terms=scenario.expected_root_terms,
+            expected_runbook=scenario.expected_runbook,
+            stacks=tuple(event.stack for event in scenario.events if event.stack),
+        )
+        for scenario in SCENARIOS
+    ]
+    return [*samples, EvalCase(NO_RUNBOOK_CASE, DISK_FULL_LOG, ("No space left on device",), None, ())]
+
+
+def root_text(report: IncidentReport) -> str:
+    """The root cluster's template, sample line and stack trace, or '' without a root."""
+    if report.root_cause is None:
+        return ""
+    root_id = report.root_cause.cluster_id
+    root = next(cluster for cluster in report.signal_clusters if cluster.cluster_id == root_id)
+    return "\n".join([root.template, root.sample, *root.stack_trace])
+
+
+def citation_is_verbatim(item: ChecklistItem, root: Path = REPO_ROOT) -> bool:
+    """True when the cited file's hash matches and the action and command sit at the cited lines."""
+    path = root / item.citation.file
+    if not path.is_file():
+        return False
+    raw = path.read_bytes()
+    lines = raw.decode("utf-8").splitlines()[item.citation.line_start - 1 : item.citation.line_end]
+    prose = " ".join(line.strip() for line in lines)
+    command_lines = item.command.splitlines() if item.command else []
+    return (
+        hashlib.sha256(raw).hexdigest() == item.citation.sha256
+        and item.action in prose
+        and all(any(part in line for line in lines) for part in command_lines)
+    )
+
+
+def schema_is_committed() -> bool:
+    """True when the committed JSON Schema file equals the one the models generate."""
+    committed = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
+    return bool(committed == json.loads(export_json_schema()))
+
+
+def score(case: EvalCase, mode: str, report: IncidentReport, latency_ms: float, schema_file_ok: bool) -> CaseResult:
+    """Score one report against its case."""
+    runbooks = {item.step_id.split("#")[0] for item in report.remediation_checklist}
+    if case.expected_runbook is None:
+        runbook_ok = report.incident.status == "escalate" and not runbooks
+    else:
+        runbook_ok = report.incident.status == "action_required" and runbooks == {case.expected_runbook}
+    text = root_text(report)
+    kept_stacks = [[line.strip() for line in cluster.stack_trace] for cluster in report.signal_clusters]
+    kept = sum([line.strip() for line in stack] in kept_stacks for stack in case.stacks)
+    usage = report.llm_usage
+    return CaseResult(
+        case=case.name,
+        mode=mode if report.mode == "llm" or mode == "offline" else f"{mode} (fell back to offline)",
+        status=report.incident.status,
+        root_ok=any(term in text for term in case.expected_root_terms),
+        runbook_ok=runbook_ok,
+        citations_ok=sum(citation_is_verbatim(item) for item in report.remediation_checklist),
+        citations=len(report.remediation_checklist),
+        schema_ok=schema_file_ok and IncidentReport.model_validate_json(report.model_dump_json()) == report,
+        noise_removed_pct=round(report.noise_stats.noise_ratio * 100, 1),
+        stacks_kept=kept,
+        stacks=len(case.stacks),
+        latency_ms=latency_ms,
+        tokens=(usage.prompt_tokens, usage.output_tokens) if usage else None,
+    )
+
+
+def evaluate(
+    case: EvalCase, mode: str, reasoner: Reasoner | None, schema_file_ok: bool = True, reports: Path | None = None
+) -> CaseResult:
+    """Triage one case with the given reasoner (None: offline), score it, and keep the report if asked."""
+    started = time.perf_counter()
+    report = triage(case.log_text, RUNBOOK_DIR, reasoner=reasoner)
+    latency_ms = (time.perf_counter() - started) * 1000
+    if reports is not None:
+        reports.mkdir(parents=True, exist_ok=True)
+        (reports / f"{case.name}.{mode}.json").write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    return score(case, mode, report, latency_ms, schema_file_ok)
+
+
+def build_reasoner(settings: Settings, timeout_s: float | None) -> GeminiReasoner | None:
+    """The app's Gemini reasoner; with `timeout_s`, the same reasoner with a longer HTTP deadline per attempt."""
+    if timeout_s is None or not settings.gemini_api_key:
+        return gemini_reasoner(settings)
+    options = types.HttpOptions(timeout=round(timeout_s * 1000))
+    return GeminiReasoner(genai.Client(api_key=settings.gemini_api_key, http_options=options), settings.gemini_model)
+
+
+def stress_latency() -> list[tuple[str, float, float]]:
+    """Offline latency on the 10,000-line version of each scenario: (name, ms, noise removed %)."""
+    rows = []
+    for scenario in SCENARIOS:
+        text = generate(scenario, total_lines=STRESS_LINES)
+        started = time.perf_counter()
+        report = triage(text, RUNBOOK_DIR)
+        rows.append((scenario.name, (time.perf_counter() - started) * 1000, report.noise_stats.noise_ratio * 100))
+    return rows
+
+
+def _mark(ok: bool) -> str:
+    return "yes" if ok else "**no**"
+
+
+def _fraction(done: int, total: int) -> str:
+    return f"{done}/{total}" if total else "n/a"
+
+
+def results_table(results: Sequence[CaseResult]) -> str:
+    """The results as a markdown table."""
+    header = (
+        "| Case | Mode | Status | Root cause | Runbook | Citations verbatim | Schema valid "
+        "| Noise removed | Stack traces kept | Latency | Tokens in / out |\n"
+        "|---|---|---|---|---|---|---|---|---|---|---|\n"
+    )
+    rows = [
+        f"| {r.case} | {r.mode} | {r.status} | {_mark(r.root_ok)} | {_mark(r.runbook_ok)} "
+        f"| {_fraction(r.citations_ok, r.citations)} | {_mark(r.schema_ok)} | {r.noise_removed_pct:.1f}% "
+        f"| {_fraction(r.stacks_kept, r.stacks)} | {r.latency_ms:,.0f} ms "
+        f"| {f'{r.tokens[0]:,} / {r.tokens[1]:,}' if r.tokens else '-'} |"
+        for r in results
+    ]
+    return header + "\n".join(rows) + "\n"
+
+
+def summary(results: Sequence[CaseResult]) -> str:
+    """One line per mode: accuracy and guarantee counts."""
+    lines = []
+    for mode in dict.fromkeys(result.mode.split(" ")[0] for result in results):
+        group = [result for result in results if result.mode.startswith(mode)]
+        lines.append(
+            f"- **{mode}**: root cause {sum(r.root_ok for r in group)}/{len(group)}, "
+            f"runbook {sum(r.runbook_ok for r in group)}/{len(group)}, "
+            f"citations verbatim {sum(r.citations_ok for r in group)}/{sum(r.citations for r in group)}, "
+            f"schema valid {sum(r.schema_ok for r in group)}/{len(group)}"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def git_commit(root: Path = REPO_ROOT) -> str:
+    """The checked-out commit (short hash), read from `.git` without running a subprocess."""
+    git = root / ".git"
+    try:
+        head = (git / "HEAD").read_text(encoding="utf-8").strip()
+        if not head.startswith("ref: "):
+            return head[:7]
+        ref = head.removeprefix("ref: ")
+        if (git / ref).is_file():
+            return (git / ref).read_text(encoding="utf-8").strip()[:7]
+        packed = (git / "packed-refs").read_text(encoding="utf-8").splitlines()
+        return next(line.split()[0][:7] for line in packed if line.endswith(f" {ref}"))
+    except (OSError, StopIteration):
+        return "unknown"
+
+
+def results_markdown(
+    results: Sequence[CaseResult], stress: Sequence[tuple[str, float, float]], model: str | None, timeout_s: float
+) -> str:
+    """The committed `eval/results.md`."""
+    modes = ", ".join(dict.fromkeys(result.mode.split(" ")[0] for result in results))
+    stress_rows = "\n".join(f"| {name} | {ms:,.0f} ms | {noise:.1f}% |" for name, ms, noise in stress)
+    return (
+        "# Evaluation results\n\n"
+        "Written by `uv run python -m eval.run_eval --out eval/results.md` (`eval/run_eval.py`). "
+        "Do not edit by hand.\n\n"
+        f"- Date (UTC): {datetime.now(UTC):%Y-%m-%d %H:%M}\n"
+        f"- Commit: `{git_commit()}`\n"
+        f"- Modes: {modes}\n"
+        f"- Model: {f'`{model}`, HTTP timeout {timeout_s:g} s per attempt' if model else 'none (offline only)'}\n"
+        "- Cases: the 4 committed sample incidents (`samples/*.log`, 250 lines each) and one log no runbook covers\n"
+        "- Latency: wall time of `engine.triage` on one machine, runbook index already cached; "
+        "Gemini latency includes the network call\n\n"
+        f"{results_table(results)}\n"
+        f"{summary(results)}\n"
+        "## 10,000-line logs (offline)\n\n"
+        "| Scenario | Latency | Noise removed |\n|---|---|---|\n"
+        f"{stress_rows}\n"
+    )
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the evaluation, print the table, optionally write the results file; 1 if a guarantee fails."""
+    parser = argparse.ArgumentParser(prog="run_eval", description="Score the triage engine on every case.")
+    parser.add_argument("--offline", action="store_true", help="skip Gemini even when a key is configured")
+    parser.add_argument("--out", type=Path, help="write the results markdown to this file")
+    parser.add_argument("--reports", type=Path, help="also save every report as <case>.<mode>.json in this folder")
+    parser.add_argument(
+        "--gemini-timeout-s", type=float, help=f"Gemini HTTP deadline per attempt (app default {TIMEOUT_MS / 1000:g} s)"
+    )
+    args = parser.parse_args(argv)
+    settings = load_settings()
+    reasoner = None if args.offline else build_reasoner(settings, args.gemini_timeout_s)
+    load_index(RUNBOOK_DIR)  # parse the runbooks once, so the first case is not charged for it
+    schema_file_ok = schema_is_committed()
+    results = [evaluate(case, "offline", None, schema_file_ok, args.reports) for case in cases()]
+    if reasoner is not None:
+        results += [evaluate(case, "gemini", reasoner, schema_file_ok, args.reports) for case in cases()]
+    print(results_table(results))
+    print(summary(results))
+    if args.out:
+        model = settings.gemini_model if reasoner is not None else None
+        timeout_s = args.gemini_timeout_s or TIMEOUT_MS / 1000
+        args.out.write_text(results_markdown(results, stress_latency(), model, timeout_s), encoding="utf-8")
+        print(f"wrote {args.out}")
+    return 0 if all(result.guarantees_hold for result in results) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
