@@ -1,6 +1,6 @@
 """HTTP API: upload noisy logs, get the strict JSON incident report (schema v1).
 
-    GET  /healthz                     {"status": "ok", "mode": "llm" | "offline"}
+    GET  /healthz, /api/health        {"status": "ok", "mode": "llm" | "offline"}
     GET  /api/schema                  the published incident report JSON Schema
     GET  /api/samples                 the bundled sample incidents: [{"name", "title"}]
     GET  /api/samples/{name}          one sample log, as plain text
@@ -293,6 +293,7 @@ router = APIRouter()
 
 
 @router.get("/healthz")
+@router.get("/api/health")  # Cloud Run reserves paths ending in "z", so the page uses this one
 def healthz(runtime: RuntimeDep) -> Health:
     """Liveness, and whether Gemini is configured (`llm`) or the offline engine runs."""
     return Health(mode="llm" if runtime.reasoner is not None else "offline")

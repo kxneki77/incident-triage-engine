@@ -4,6 +4,8 @@ Noisy logs plus a folder of markdown runbooks in; a strict JSON incident report 
 
 PromptWars (Hack2skill × Google), Challenge 1: AI Incident Triage Engine. Python, FastAPI, Pydantic, Gemini (`gemini-3.8-flash`) through `google-genai`, and BM25 retrieval written in-house.
 
+**Live demo:** https://incident-triage-976608680917.us-central1.run.app (Google Cloud Run). The public demo carries no API key, so it runs the offline engine; see [Run with Docker](#run-with-docker).
+
 ## Requirement map
 
 Every phrase of the challenge, the code that does it and the test that proves it. `tests/test_readme.py` fails if any file, function or test named in this README stops existing.
@@ -180,13 +182,13 @@ docker run --rm -p 7860:7860 incident-triage-engine
 
 Behind a reverse proxy the per-client rate limit still sees the real client: the image trusts `X-Forwarded-For` only from private and loopback addresses, so a client cannot reset its limit by sending its own header. The CI job `docker` builds this image on every push and checks `/healthz` (offline mode), the page, `/api/samples`, a sample triage, user id 1000 and that rate-limit rule.
 
-**No live demo is hosted.** A public demo must never carry an API key, so it could only run offline, and the free host planned for it (a Hugging Face Docker Space) now requires a paid plan. Run it locally with Docker or uv as above.
+**Live demo:** https://incident-triage-976608680917.us-central1.run.app runs this image on Google Cloud Run (`us-central1`, at most 2 instances). A public demo must never carry an API key, so it runs the offline engine; run it locally with a key, as above, to use Gemini.
 
 ## API
 
 | Method and path | Purpose |
 |---|---|
-| `GET /healthz` | `{"status": "ok", "mode": "llm" \| "offline"}` |
+| `GET /healthz`, `GET /api/health` | `{"status": "ok", "mode": "llm" \| "offline"}`. The page uses `/api/health`, because Cloud Run reserves paths that end in `z`. |
 | `GET /api/schema` | The published incident report JSON Schema |
 | `GET /api/samples` | The bundled sample incidents: `[{"name", "title"}]` |
 | `GET /api/samples/{name}` | One sample log, as plain text |

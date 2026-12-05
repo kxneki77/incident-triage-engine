@@ -50,8 +50,9 @@ def _assert_error(response: Response, status: int) -> None:
     _assert_secure(response)
 
 
-def test_healthz_reports_the_mode(client: TestClient) -> None:
-    response = client.get("/healthz")
+@pytest.mark.parametrize("path", ["/healthz", "/api/health"])
+def test_health_reports_the_mode(client: TestClient, path: str) -> None:
+    response = client.get(path)
     assert response.json() == {"status": "ok", "mode": "offline"}
     _assert_secure(response)
 

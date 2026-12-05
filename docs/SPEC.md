@@ -44,7 +44,7 @@ The organisers supplied none, so it is synthetic: 4 scenarios (database pool exh
 ## Built after v1.3
 - Accessible web page served at `/` (`web/`): semantic HTML, keyboard-only flow, `aria-live` results, severity shown by text not colour alone, WCAG AA contrast. External script and stylesheet only, to fit the CSP.
 - `Dockerfile` (uv, Python 3.12, user id 1000, port 7860), built and smoke-tested by CI.
-- No hosted demo: a Hugging Face Docker Space now requires a paid plan, and a public demo must not carry a key.
+- Hosted demo on Google Cloud Run (https://incident-triage-976608680917.us-central1.run.app) with no key, so it runs the offline engine; a public demo must not carry a key.
 
 ## Deliberately not doing
 - No embeddings or vector database: BM25 is deterministic, explainable and free at this scale.

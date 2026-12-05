@@ -161,7 +161,7 @@
   async function loadHealth() {
     const target = byId("engine-state");
     try {
-      const response = await fetch("/healthz");
+      const response = await fetch("/api/health");
       const health = await response.json();
       target.textContent =
         health.mode === "llm"
