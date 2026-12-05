@@ -15,7 +15,14 @@ from collections.abc import Sequence
 from triage.correlate import Correlation, mentions
 from triage.noise import Cluster
 from triage.retrieval import MATCH_THRESHOLD, RunbookMatch, ScoredStep, best_runbook
-from triage.schema import SelectedStep, TriageDecision, UserContext
+from triage.schema import (
+    MAX_SELECTED_STEPS,
+    MAX_SUMMARY_CHARS,
+    MAX_TRAIL_STEPS,
+    SelectedStep,
+    TriageDecision,
+    UserContext,
+)
 
 _SAMPLE_CHARS = 160
 _NOTE_CHARS = 160
@@ -155,8 +162,8 @@ def offline_decision(
     ]
     return TriageDecision(
         root_cause_cluster_id=root.cluster_id,
-        summary=_summary(root, correlation, match)[:600],
-        reasoning_trail=_trail(correlation, root, match, context)[:6],
-        selected_steps=selected[:12],
+        summary=_summary(root, correlation, match)[:MAX_SUMMARY_CHARS],
+        reasoning_trail=_trail(correlation, root, match, context)[:MAX_TRAIL_STEPS],
+        selected_steps=selected[:MAX_SELECTED_STEPS],
         confidence=_confidence(correlation, root, match, context),
     )

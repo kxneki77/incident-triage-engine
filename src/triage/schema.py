@@ -29,6 +29,10 @@ class StrictModel(BaseModel):
 
 # --- the AI's answer contract -------------------------------------------------------------
 
+MAX_SUMMARY_CHARS = 600
+MAX_TRAIL_STEPS = 6
+MAX_SELECTED_STEPS = 12
+
 
 class SelectedStep(StrictModel):
     """One runbook step the AI chose, by ID only, with a short reason."""
@@ -41,9 +45,9 @@ class TriageDecision(StrictModel):
     """What the AI is allowed to return. Commands are never part of it."""
 
     root_cause_cluster_id: str = Field(description="Exactly one of the cluster IDs shown.")
-    summary: str = Field(max_length=600, description="One or two sentences on what broke.")
-    reasoning_trail: list[str] = Field(max_length=6, description="Short evidence-based steps.")
-    selected_steps: list[SelectedStep] = Field(max_length=12)
+    summary: str = Field(max_length=MAX_SUMMARY_CHARS, description="One or two sentences on what broke.")
+    reasoning_trail: list[str] = Field(max_length=MAX_TRAIL_STEPS, description="Short evidence-based steps.")
+    selected_steps: list[SelectedStep] = Field(max_length=MAX_SELECTED_STEPS)
     confidence: float = Field(ge=0.0, le=1.0)
 
 
