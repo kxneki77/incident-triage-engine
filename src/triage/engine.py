@@ -65,7 +65,7 @@ _EXCERPT_CHARS = 300
 _SAMPLE_CHARS = 500
 _STACK_LINES = 20
 _EVIDENCE_LINES = 5
-_TITLE_CHARS = 100
+TITLE_CHARS = 120  # the headline on the page, in the CLI summary and in every webhook
 _FALLBACK_REASON_CHARS = 300
 _NO_MATCH_REASON = (
     "No runbook step reached the retrieval threshold for the root signal; escalating instead of inventing a fix."
@@ -229,12 +229,27 @@ def _root_cause(
     )
 
 
+def incident_title(service: str, message: str, fallback: str, limit: int = TITLE_CHARS) -> str:
+    """A headline that reads like the log line: `service: first redacted message`, cut at a word to `limit` chars.
+
+    `fallback` (the cluster's masked template) is used when the message is blank, e.g. a stack-only record.
+    """
+    text = f"{service}: {' '.join(message.split()) or ' '.join(fallback.split())}"
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1]
+    space = cut.rfind(" ")
+    if space > limit // 2:
+        cut = cut[:space]
+    return cut.rstrip(" ,;:.-") + "…"
+
+
 def _incident(root: Cluster, correlation: Correlation, context: UserContext, checklist_size: int) -> Incident:
     """The incident header: title, rule-based severity, status, affected services and time window."""
     severity, severity_rule = assess_severity(correlation.chain, context)
     services = correlation.services if root.service in correlation.services else [root.service, *correlation.services]
     return Incident(
-        title=f"{root.service}: {root.template[:_TITLE_CHARS]}",
+        title=incident_title(root.service, root.first.message, root.template),
         severity=severity,
         severity_rule=severity_rule,
         status=incident_status(has_signal=True, checklist_size=checklist_size),

@@ -23,7 +23,7 @@
   "mode": "offline",
   "fallback_reason": null,
   "incident": {
-    "title": "payments-worker: Unhandled exception in consumer thread payment-events-<num> <id>",
+    "title": "payments-worker: Unhandled exception in consumer thread payment-events-248 trace=697684c371595888",
     "severity": "SEV2",
     "severity_rule": "SEV2: prod, no FATAL, 2 service(s) and 12 error events (below SEV1 thresholds)",
     "status": "action_required",

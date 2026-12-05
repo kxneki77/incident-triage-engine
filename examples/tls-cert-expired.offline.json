@@ -23,7 +23,7 @@
   "mode": "offline",
   "fallback_reason": null,
   "incident": {
-    "title": "checkout-web: TLS handshake to auth-service.internal:<num> failed: x509: certificate has expired or is not yet val",
+    "title": "checkout-web: TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid…",
     "severity": "SEV1",
     "severity_rule": "SEV1: prod and 55 error events in the incident chain (>= 50)",
     "status": "action_required",

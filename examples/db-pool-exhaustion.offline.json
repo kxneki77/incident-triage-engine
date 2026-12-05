@@ -23,7 +23,7 @@
   "mode": "offline",
   "fallback_reason": null,
   "incident": {
-    "title": "api-gateway: upstream request timeout: GET /api/orders/<num> -> orders-api:<num> (<num> after <num>) <id>",
+    "title": "api-gateway: upstream request timeout: GET /api/orders/161 -> orders-api:8080 (504 after 5000ms) trace=db99f91e7ec5472d",
     "severity": "SEV2",
     "severity_rule": "SEV2: prod, no FATAL, 2 service(s) and 40 error events (below SEV1 thresholds)",
     "status": "action_required",

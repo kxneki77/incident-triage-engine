@@ -23,7 +23,7 @@
   "mode": "offline",
   "fallback_reason": null,
   "incident": {
-    "title": "deployer: Rolled out inventory-service v2.<num> (image inventory-service:<num>.<num>, change: removed FEATURE_",
+    "title": "deployer: Rolled out inventory-service v2.14.0 (image inventory-service:2.14.0, change: removed FEATURE_FLAGS_URL from…",
     "severity": "SEV1",
     "severity_rule": "SEV1: prod and 3 services in the incident chain (>= 3)",
     "status": "action_required",

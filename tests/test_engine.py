@@ -9,7 +9,7 @@ import pytest
 
 from samples.generate import COMMITTED_LINES, SCENARIOS, Scenario, generate, scenario_by_name
 from tests.conftest import ROOT, RUNBOOK_DIR
-from triage.engine import ReasonerError, ReasonerResult, TriageCase, triage
+from triage.engine import TITLE_CHARS, ReasonerError, ReasonerResult, TriageCase, incident_title, triage
 from triage.grounding import REMOVED_MARKER
 from triage.ingest import IngestError
 from triage.retrieval import bm25_for
@@ -72,7 +72,7 @@ def test_db_pool_offline_picks_the_gateway_symptom_documented_limitation() -> No
     """
     report = _report(scenario_by_name("db-pool-exhaustion"))
     assert report.root_cause is not None
-    assert report.incident.title.startswith("api-gateway: upstream request timeout")
+    assert report.incident.title.startswith("api-gateway: upstream request timeout: GET /api/orders/161")
     assert "HikariPool" not in _root_text(report)
     assert {item.step_id.split("#")[0] for item in report.remediation_checklist} == {"gateway-timeouts"}
     assert any(line.startswith("Caution:") for line in report.root_cause.reasoning_trail)
@@ -263,3 +263,30 @@ def test_offline_decision_needs_a_root() -> None:
 
     with pytest.raises(ValueError, match="no signal"):
         offline_decision(Correlation(chain=(), root=None, links=(), unlinked=()), [])
+
+
+def test_incident_title_reads_like_the_redacted_log_line() -> None:
+    assert incident_title("orders-api", "pool  timed out\n after 30000ms", "<masked>") == (
+        "orders-api: pool timed out after 30000ms"
+    )
+
+
+def test_incident_title_falls_back_to_the_template_for_a_blank_message() -> None:
+    assert incident_title("worker", "   ", "Unhandled exception <id>") == "worker: Unhandled exception <id>"
+
+
+def test_long_incident_title_is_cut_at_a_word_with_an_ellipsis() -> None:
+    message = "x509: certificate has expired or is not yet valid " * 5
+    title = incident_title("checkout-web", message, "")
+    assert len(title) <= TITLE_CHARS and title.endswith("\u2026")
+    assert f"checkout-web: {message}".startswith(title[:-1] + " ")
+
+
+def test_incident_title_without_a_space_to_cut_at_is_cut_hard() -> None:
+    title = incident_title("svc", "a" * 300, "", limit=20)
+    assert title == "svc: " + "a" * 14 + "\u2026" and len(title) == 20
+
+
+def test_incident_title_never_carries_a_redacted_secret() -> None:
+    report = triage("2026-12-05T02:00:00Z ERROR [orders-api] login failed password=hunter2 for user\n" * 3, RUNBOOK_DIR)
+    assert "hunter2" not in report.incident.title and report.incident.title.startswith("orders-api: login failed")
