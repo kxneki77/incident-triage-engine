@@ -1,0 +1,14 @@
+# Build context: only what the image copies. Secrets and local state never enter it.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!runbooks/
+!samples/
+!schema/
+!web/
+**/__pycache__
+**/*.py[cod]
+**/.env
+**/.env.*

@@ -128,6 +128,12 @@ API and web page on http://127.0.0.1:8000:
 uv run uvicorn triage.api:create_app --factory
 ```
 
+In a container (offline mode, as user id 1000, port 7860), from the root [`Dockerfile`](Dockerfile); CI builds this image and smoke-tests it:
+
+```bash
+docker build -t incident-triage-engine . && docker run --rm -p 7860:7860 incident-triage-engine
+```
+
 CLI:
 
 ```bash

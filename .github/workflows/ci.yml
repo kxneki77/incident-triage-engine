@@ -47,3 +47,35 @@ jobs:
 
       - name: Offline evaluation (exit 1 if a schema or citation guarantee breaks)
         run: uv run python -m eval.run_eval --offline
+
+  docker:
+    # Builds the image from the Dockerfile and smoke-tests the running container: offline mode with
+    # no key, the page and API answer, it runs as uid 1000, and the per-client rate limit keys on the
+    # real client address, not on an X-Forwarded-For entry the client made up.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build -t incident-triage-engine .
+
+      - name: Smoke test the container
+        run: |
+          docker run -d --name triage -p 7860:7860 -e RATE_LIMIT_PER_MINUTE=3 incident-triage-engine
+          for _ in $(seq 30); do curl -fsS http://127.0.0.1:7860/healthz && break; sleep 1; done
+          test "$(docker exec triage id -u)" = 1000
+          curl -fsS http://127.0.0.1:7860/healthz | grep -q '"mode":"offline"'
+          curl -fsS http://127.0.0.1:7860/ | grep -q '<title>'
+          curl -fsS http://127.0.0.1:7860/api/samples | grep -q '"db-pool-exhaustion"'
+          triage=http://127.0.0.1:7860/api/samples/db-pool-exhaustion/triage
+          code() { curl -s -o /dev/null -w '%{http_code}' -X POST -H "X-Forwarded-For: $1" "$triage"; }
+          for _ in 1 2 3; do test "$(code 203.0.113.7)" = 200; done
+          test "$(code '198.51.100.9, 203.0.113.7')" = 429  # a made-up leftmost address does not reset the limit
+          test "$(code 203.0.113.8)" = 200                  # another client has its own budget
+
+      - name: Container logs
+        if: always()
+        run: docker logs triage
