@@ -1,15 +1,23 @@
-"""Security controls in one place: secret redaction, prompt-injection detection, data fencing.
+"""Security controls in one place: secret redaction, prompt-injection detection, data fencing, HTTP.
 
 Logs and runbooks are untrusted input. Before anything reaches the AI:
 1. `redact` removes tokens, passwords, keys, emails and card numbers.
 2. `scan_for_injection` flags text that tries to instruct the AI.
 3. `fence` wraps data in markers the data itself cannot close.
+
+For the HTTP API:
+4. `SECURITY_HEADERS` go on every response (CSP, nosniff, no-referrer, no-store).
+5. `RateLimiter` caps triage requests per client per minute.
 """
 
 from __future__ import annotations
 
+import math
 import re
-from collections import Counter
+import threading
+import time
+from collections import Counter, deque
+from collections.abc import Callable
 from dataclasses import dataclass
 
 REDACTED = "[REDACTED]"
@@ -112,3 +120,57 @@ def fence(label: str, data: str) -> str:
     """Wrap untrusted `data` so the AI treats it as data; the data cannot close the fence early."""
     cleaned = data.replace(FENCE_OPEN, "[fence-removed]").replace(FENCE_CLOSE, "[fence-removed]")
     return f"{FENCE_OPEN} name={label}\n{cleaned}\n{FENCE_CLOSE}"
+
+
+# The page and API are same-origin only. No inline script or style, no third-party origins.
+# `frame-ancestors` allows the Hugging Face Space wrapper; X-Frame-Options is left out because
+# it cannot express that allowance.
+SECURITY_HEADERS: dict[str, str] = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
+        "frame-ancestors 'self' https://huggingface.co"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Strict-Transport-Security": "max-age=31536000",
+    "Cache-Control": "no-store",
+}
+
+
+class RateLimiter:
+    """A sliding one-minute window per client. Thread-safe, because sync endpoints run in a thread pool."""
+
+    WINDOW_S = 60.0
+    MAX_CLIENTS = 10_000
+
+    def __init__(self, per_minute: int, clock: Callable[[], float] = time.monotonic) -> None:
+        if per_minute < 1:
+            raise ValueError("per_minute must be at least 1")
+        self.per_minute = per_minute
+        self._clock = clock
+        self._hits: dict[str, deque[float]] = {}
+        self._lock = threading.Lock()
+
+    def hit(self, client: str) -> int:
+        """Record one request from `client`. Return 0 if it is allowed, else whole seconds until a retry."""
+        now = self._clock()
+        with self._lock:
+            if len(self._hits) >= self.MAX_CLIENTS:
+                self._forget_idle(now)
+            window = self._hits.setdefault(client, deque())
+            while window and now - window[0] >= self.WINDOW_S:
+                window.popleft()
+            if len(window) >= self.per_minute:
+                return max(1, math.ceil(self.WINDOW_S - (now - window[0])))
+            window.append(now)
+            return 0
+
+    def _forget_idle(self, now: float) -> None:
+        """Drop clients with no request in the last window, so memory stays bounded."""
+        idle = [client for client, window in self._hits.items() if not window or now - window[-1] >= self.WINDOW_S]
+        for client in idle:
+            del self._hits[client]
