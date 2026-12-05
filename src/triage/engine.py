@@ -301,6 +301,18 @@ def _escalation(
     return build_escalation(incident.status, root.service, owner_step.owner if owner_step else None, reason)
 
 
+def _inputs(log_text: str, total_lines: int, truncated_lines: int, index: RunbookIndex, context: UserContext) -> Inputs:
+    """What was analysed: the hashes of the logs and runbooks, the line counts and the user's context."""
+    return Inputs(
+        logs_sha256=hashlib.sha256(log_text.encode("utf-8")).hexdigest(),
+        runbooks_sha256=index.sha256,
+        log_lines=total_lines,
+        truncated_lines=truncated_lines,
+        runbook_files=index.files,
+        context=context,
+    )
+
+
 def triage(
     log_text: str,
     runbook_dir: Path,
@@ -320,14 +332,7 @@ def triage(
     signal, noise_stats = filter_noise(apply_time_window(parsed, context), total_lines, MAX_SIGNAL_CLUSTERS)
     correlation = correlate(signal, context)
     index = load_index(runbook_dir)
-    inputs = Inputs(
-        logs_sha256=hashlib.sha256(log_text.encode("utf-8")).hexdigest(),
-        runbooks_sha256=index.sha256,
-        log_lines=total_lines,
-        truncated_lines=truncated_lines,
-        runbook_files=index.files,
-        context=context,
-    )
+    inputs = _inputs(log_text, total_lines, truncated_lines, index, context)
     security = SecurityReport(redactions=redactions, injection_flags=[*log_flags, *index.injection_flags])
     offline_root_cluster = offline_root(correlation)
     if offline_root_cluster is None:
