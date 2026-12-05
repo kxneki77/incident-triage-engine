@@ -184,28 +184,35 @@ def schema_is_committed() -> bool:
     return bool(committed == json.loads(export_json_schema()))
 
 
-def score(case: EvalCase, mode: str, report: IncidentReport, latency_ms: float, schema_file_ok: bool) -> CaseResult:
-    """Score one report against its case."""
+def runbook_matches(case: EvalCase, report: IncidentReport) -> bool:
+    """True when the checklist cites exactly the expected runbook, or nothing when the case expects escalation."""
     runbooks = {item.step_id.split("#")[0] for item in report.remediation_checklist}
     if case.expected_runbook is None:
-        runbook_ok = report.incident.status == "escalate" and not runbooks
-    else:
-        runbook_ok = report.incident.status == "action_required" and runbooks == {case.expected_runbook}
-    text = root_text(report)
+        return report.incident.status == "escalate" and not runbooks
+    return report.incident.status == "action_required" and runbooks == {case.expected_runbook}
+
+
+def count_stacks_kept(case: EvalCase, report: IncidentReport) -> int:
+    """How many of the case's stack traces appear whole in the report's signal clusters."""
     kept_stacks = [[line.strip() for line in cluster.stack_trace] for cluster in report.signal_clusters]
-    kept = sum([line.strip() for line in stack] in kept_stacks for stack in case.stacks)
+    return sum([line.strip() for line in stack] in kept_stacks for stack in case.stacks)
+
+
+def score(case: EvalCase, mode: str, report: IncidentReport, latency_ms: float, schema_file_ok: bool) -> CaseResult:
+    """Score one report against its case."""
+    text = root_text(report)
     usage = report.llm_usage
     return CaseResult(
         case=case.name,
         mode=mode if report.mode == "llm" or mode == "offline" else f"{mode} (fell back to offline)",
         status=report.incident.status,
         root_ok=any(term in text for term in case.expected_root_terms),
-        runbook_ok=runbook_ok,
+        runbook_ok=runbook_matches(case, report),
         citations_ok=sum(citation_is_verbatim(item) for item in report.remediation_checklist),
         citations=len(report.remediation_checklist),
         schema_ok=schema_file_ok and IncidentReport.model_validate_json(report.model_dump_json()) == report,
         noise_removed_pct=round(report.noise_stats.noise_ratio * 100, 1),
-        stacks_kept=kept,
+        stacks_kept=count_stacks_kept(case, report),
         stacks=len(case.stacks),
         latency_ms=latency_ms,
         tokens=(usage.prompt_tokens, usage.output_tokens) if usage else None,
