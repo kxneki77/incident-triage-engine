@@ -28,6 +28,8 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
+import subprocess
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -285,6 +287,30 @@ def _fallback_note(group: Sequence[CaseResult]) -> str:
 
 
 def git_commit(root: Path = REPO_ROOT) -> str:
+    """The checked-out commit (short hash), with `-dirty` when the working tree has changes.
+
+    The hash is read from `.git` without git; only the dirty check runs `git status`, and when git
+    cannot run, the hash is given alone.
+    """
+    commit = _head_commit(root)
+    return f"{commit}-dirty" if commit != "unknown" and _tree_is_dirty(root) else commit
+
+
+def _tree_is_dirty(root: Path) -> bool:
+    """True when `git status --porcelain` lists any change, untracked files included."""
+    git = shutil.which("git")
+    if git is None:
+        return False
+    try:
+        status = subprocess.run(  # noqa: S603 - fixed arguments, no shell
+            [git, "status", "--porcelain"], cwd=root, capture_output=True, text=True, timeout=30, check=True
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return bool(status.stdout.strip())
+
+
+def _head_commit(root: Path) -> str:
     """The checked-out commit (short hash), read from `.git` without running a subprocess."""
     git = root / ".git"
     try:

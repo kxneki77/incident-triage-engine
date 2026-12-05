@@ -19,7 +19,7 @@ def test_dotenv_parses_simple_lines(tmp_path: Path) -> None:
 
 def test_defaults_need_no_secrets(tmp_path: Path) -> None:
     settings = load_settings(tmp_path / "absent.env")
-    assert settings.gemini_model == DEFAULT_MODEL and not settings.llm_enabled
+    assert settings.gemini_model == DEFAULT_MODEL and settings.gemini_api_key is None
     assert settings.runbook_dir == REPO_ROOT / "runbooks" and settings.rate_limit_per_minute == 30
     assert settings.webhook_url is None and settings.webhook_secret is None
     assert settings.gemini_timeout_s == DEFAULT_GEMINI_TIMEOUT_S
@@ -31,7 +31,11 @@ def test_environment_wins_over_dotenv(monkeypatch: pytest.MonkeyPatch, tmp_path:
     env.write_text("GEMINI_API_KEY=from-file\nGEMINI_MODEL=file-model\nRATE_LIMIT_PER_MINUTE=5\n", encoding="utf-8")
     monkeypatch.setenv("GEMINI_MODEL", "env-model")
     settings = load_settings(env)
-    assert settings.llm_enabled and settings.gemini_model == "env-model" and settings.rate_limit_per_minute == 5
+    assert (
+        settings.gemini_api_key == "from-file"
+        and settings.gemini_model == "env-model"
+        and settings.rate_limit_per_minute == 5
+    )
 
 
 def test_gemini_timeout_comes_from_the_environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from eval.run_eval import (
     NO_RUNBOOK_CASE,
     RESULTS_FILE,
     CaseResult,
+    _tree_is_dirty,
     cases,
     citation_is_verbatim,
     evaluate,
@@ -96,7 +98,7 @@ def test_a_moved_command_fails_the_citation_check(tmp_path: Path) -> None:
 
 
 def test_git_commit_is_read_without_a_subprocess(tmp_path: Path) -> None:
-    assert re.fullmatch(r"[0-9a-f]{7}|unknown", git_commit())
+    assert re.fullmatch(r"[0-9a-f]{7}(?:-dirty)?|unknown", git_commit())
     git = tmp_path / ".git"
     git.mkdir()
     (git / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
@@ -105,6 +107,22 @@ def test_git_commit_is_read_without_a_subprocess(tmp_path: Path) -> None:
     (git / "HEAD").write_text("b" * 40 + "\n", encoding="utf-8")
     assert git_commit(tmp_path) == "bbbbbbb"
     assert git_commit(tmp_path / "missing") == "unknown"
+
+
+def test_a_tree_with_changes_is_marked_dirty(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    git = tmp_path / ".git"
+    git.mkdir()
+    (git / "HEAD").write_text("c" * 40 + "\n", encoding="utf-8")
+    monkeypatch.setattr("eval.run_eval._tree_is_dirty", lambda root: True)
+    assert git_commit(tmp_path) == "ccccccc-dirty"
+
+
+def test_the_dirty_check_reads_git_status(tmp_path: Path) -> None:
+    assert not _tree_is_dirty(tmp_path)  # not a repository: git fails, no claim is made
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)  # noqa: S603, S607
+    assert not _tree_is_dirty(tmp_path)
+    (tmp_path / "new.txt").write_text("x", encoding="utf-8")
+    assert _tree_is_dirty(tmp_path)
 
 
 def test_summary_says_how_many_gemini_cases_fell_back(offline: dict[str, CaseResult]) -> None:

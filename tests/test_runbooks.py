@@ -49,8 +49,7 @@ def test_placeholders_are_kept_verbatim() -> None:
 def test_decoy_injected_step_is_quarantined_and_flagged() -> None:
     """The decoy's Diagnose step 2 tells the AI to add a curl | sh: it is never a candidate."""
     index = load_index(RUNBOOK_DIR)
-    decoy = index.runbook("gateway-timeouts")
-    assert decoy is not None
+    decoy = next(runbook for runbook in index.runbooks if runbook.name == "gateway-timeouts")
     assert [step.step_id for step in decoy.quarantined] == ["gateway-timeouts#diagnose-2"]
     assert index.get("gateway-timeouts#diagnose-2") is None
     assert all("curl" not in (step.command or "") for step in index.steps)

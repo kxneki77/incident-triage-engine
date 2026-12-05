@@ -50,11 +50,6 @@ class Settings:
     rate_limit_per_minute: int
     gemini_timeout_s: float = DEFAULT_GEMINI_TIMEOUT_S
 
-    @property
-    def llm_enabled(self) -> bool:
-        """True when a Gemini key is configured; otherwise the offline engine runs."""
-        return bool(self.gemini_api_key)
-
 
 def load_settings(env_file: Path | None = None) -> Settings:
     """Build settings from the process environment, falling back to a local `.env` file."""

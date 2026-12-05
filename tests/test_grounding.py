@@ -15,8 +15,7 @@ RESTART = "kubectl rollout restart deployment/orders-api -n shop"
 
 def _candidates() -> list[ScoredStep]:
     index = load_index(RUNBOOK_DIR)
-    runbook = index.runbook("db-connection-pool")
-    assert runbook is not None
+    runbook = next(item for item in index.runbooks if item.name == "db-connection-pool")
     return [ScoredStep(step, 10.0, ("pool",)) for step in runbook.steps]
 
 

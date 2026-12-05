@@ -76,11 +76,6 @@ class RunbookIndex:
         """Usable steps by ID, built once per index, so each lookup is O(1)."""
         return {step.step_id: step for step in self.steps}
 
-    @cached_property
-    def _runbooks_by_name(self) -> dict[str, Runbook]:
-        """Runbooks by file stem, built once per index."""
-        return {runbook.name: runbook for runbook in self.runbooks}
-
     @property
     def files(self) -> list[str]:
         """The runbook files in the index, as cited (`<dir>/<name>.md`)."""
@@ -89,10 +84,6 @@ class RunbookIndex:
     def get(self, step_id: str) -> RunbookStep | None:
         """Return the usable step with this ID, or None (unknown or quarantined)."""
         return self._steps_by_id.get(step_id)
-
-    def runbook(self, name: str) -> Runbook | None:
-        """Return the runbook with this file stem, or None."""
-        return self._runbooks_by_name.get(name)
 
 
 @dataclass
