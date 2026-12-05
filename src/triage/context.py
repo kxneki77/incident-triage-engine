@@ -12,6 +12,7 @@ The operator's environment and affected service change the decisions, by stated 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Literal
 
 from triage.ingest import LogRecord, as_utc, parse_timestamp
@@ -72,6 +73,14 @@ def apply_time_window(records: Sequence[LogRecord], context: UserContext) -> lis
 
     Raises `ValueError` when a window bound is not an ISO-8601 timestamp.
     """
+    start, end = _window_bounds(context)
+    if start is None and end is None:
+        return list(records)
+    return [record for record in records if _in_window(as_utc(record.timestamp), start, end)]
+
+
+def _window_bounds(context: UserContext) -> tuple[datetime | None, datetime | None]:
+    """The operator's window bounds in UTC; raise `ValueError` for a bound that is not ISO-8601."""
     bounds = []
     for name, raw in (("window_start", context.window_start), ("window_end", context.window_end)):
         moment = as_utc(parse_timestamp(raw))
@@ -79,11 +88,9 @@ def apply_time_window(records: Sequence[LogRecord], context: UserContext) -> lis
             raise ValueError(f"{name} is not an ISO-8601 timestamp")
         bounds.append(moment)
     start, end = bounds
-    if start is None and end is None:
-        return list(records)
-    kept: list[LogRecord] = []
-    for record in records:
-        moment = as_utc(record.timestamp)
-        if moment is None or ((start is None or moment >= start) and (end is None or moment <= end)):
-            kept.append(record)
-    return kept
+    return start, end
+
+
+def _in_window(moment: datetime | None, start: datetime | None, end: datetime | None) -> bool:
+    """True for an untimed record, or one inside every bound that is set (both ends inclusive)."""
+    return moment is None or ((start is None or moment >= start) and (end is None or moment <= end))
