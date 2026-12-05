@@ -189,6 +189,26 @@ def _parse_klog_line(line: str, line_no: int) -> LogRecord | None:
     return LogRecord(line_no, None, None, _KLOG_LEVELS[letter], source, message)
 
 
+def _parse_tagged_line(line: str, line_no: int) -> LogRecord | None:
+    """Parse a line with a syslog tag (`app[42]:`) or an early level word; None if it has neither."""
+    tag = _SYSLOG_TAG.search(line)
+    token = _LEVEL_TOKEN.search(line, 0, _LEVEL_TOKEN_SPAN)
+    if tag is None and token is None:
+        return None
+    ts = _ISO_TS.match(line)
+    message_start = max(tag.end() if tag else 0, token.end() if token else 0)
+    trace = _TRACE_ID.search(line)
+    return LogRecord(
+        line_start=line_no,
+        timestamp=parse_timestamp(ts.group(0)) if ts else None,
+        ts_text=ts.group(0) if ts else None,
+        level=normalize_level((token.group(1) or token.group(2)) if token else ""),
+        service=tag.group(1) if tag else "unknown",
+        message=line[message_start:].lstrip(" :-]") or line,
+        trace_id=trace.group(1) if trace else None,
+    )
+
+
 def _parse_fallback_line(line: str, line_no: int) -> LogRecord | None:
     """Read the level and service of a klog, logfmt, syslog or level-token line; None if none applies."""
     stripped = line.strip()
@@ -196,22 +216,7 @@ def _parse_fallback_line(line: str, line_no: int) -> LogRecord | None:
         return record
     if "=" in stripped and (record := _parse_logfmt_line(stripped, line_no)):
         return record
-    tag = _SYSLOG_TAG.search(stripped)
-    token = _LEVEL_TOKEN.search(stripped, 0, _LEVEL_TOKEN_SPAN)
-    if tag is None and token is None:
-        return None
-    ts = _ISO_TS.match(stripped)
-    message_start = max(tag.end() if tag else 0, token.end() if token else 0)
-    trace = _TRACE_ID.search(stripped)
-    return LogRecord(
-        line_start=line_no,
-        timestamp=parse_timestamp(ts.group(0)) if ts else None,
-        ts_text=ts.group(0) if ts else None,
-        level=normalize_level((token.group(1) or token.group(2)) if token else ""),
-        service=tag.group(1) if tag else "unknown",
-        message=stripped[message_start:].lstrip(" :-]") or stripped,
-        trace_id=trace.group(1) if trace else None,
-    )
+    return _parse_tagged_line(stripped, line_no)
 
 
 def as_utc(moment: datetime | None) -> datetime | None:
