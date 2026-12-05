@@ -14,7 +14,7 @@ MAX_LOG_BYTES = 5 * 1024 * 1024
 MAX_LOG_LINES = 50_000
 MAX_SIGNAL_CLUSTERS = 20
 MAX_CANDIDATE_STEPS = 24
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.8-flash"  # stable, free tier; gemini-2.5-flash was shut down on 1 Dec 2026
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
