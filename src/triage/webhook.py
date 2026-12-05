@@ -73,6 +73,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(  # noqa: PLR0917 - signature fixed by urllib's HTTPRedirectHandler
         self, req: urllib.request.Request, fp: IO[bytes], code: int, msg: str, headers: Message, newurl: str
     ) -> None:
+        """Return no new request, so urllib raises instead of following the redirect."""
         return None
 
 

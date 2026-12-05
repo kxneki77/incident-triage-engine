@@ -43,6 +43,7 @@ from triage.retrieval import ScoredStep, best_runbook, candidate_steps, retrieve
 from triage.runbooks import RunbookIndex, load_index
 from triage.schema import (
     ChecklistItem,
+    Escalation,
     Evidence,
     Grounding,
     Incident,
@@ -64,6 +65,12 @@ _EXCERPT_CHARS = 300
 _SAMPLE_CHARS = 500
 _STACK_LINES = 20
 _EVIDENCE_LINES = 5
+_TITLE_CHARS = 100
+_FALLBACK_REASON_CHARS = 300
+_NO_MATCH_REASON = (
+    "No runbook step reached the retrieval threshold for the root signal; escalating instead of inventing a fix."
+)
+_NOTHING_SELECTED_REASON = "No grounded runbook step was selected; escalating instead of inventing a fix."
 
 
 class ReasonerError(RuntimeError):
@@ -158,7 +165,7 @@ def _decide(reasoner: Reasoner | None, case: TriageCase) -> tuple[TriageDecision
     try:
         result = reasoner.decide(case)
     except ReasonerError as error:
-        return case.offline, None, str(error)[:300] or type(error).__name__
+        return case.offline, None, str(error)[:_FALLBACK_REASON_CHARS] or type(error).__name__
     return result.decision, result.usage, None
 
 
@@ -222,6 +229,29 @@ def _root_cause(
     )
 
 
+def _incident(root: Cluster, correlation: Correlation, context: UserContext, checklist_size: int) -> Incident:
+    """The incident header: title, rule-based severity, status, affected services and time window."""
+    severity, severity_rule = assess_severity(correlation.chain, context)
+    services = correlation.services if root.service in correlation.services else [root.service, *correlation.services]
+    return Incident(
+        title=f"{root.service}: {root.template[:_TITLE_CHARS]}",
+        severity=severity,
+        severity_rule=severity_rule,
+        status=incident_status(has_signal=True, checklist_size=checklist_size),
+        affected_services=services,
+        time_window=_time_window(correlation.chain),
+    )
+
+
+def _escalation(
+    incident: Incident, root: Cluster, index: RunbookIndex, checklist: Sequence[ChecklistItem], has_match: bool
+) -> Escalation:
+    """Who owns the fix (the first cited runbook's owner, else the root service), and why escalation may be needed."""
+    owner_step = index.get(checklist[0].step_id) if checklist else None
+    reason = _NOTHING_SELECTED_REASON if has_match else _NO_MATCH_REASON
+    return build_escalation(incident.status, root.service, owner_step.owner if owner_step else None, reason)
+
+
 def triage(
     log_text: str,
     runbook_dir: Path,
@@ -237,14 +267,11 @@ def triage(
     clean_text, redactions = redact(log_text)
     parsed = parse_logs(clean_text)
     log_flags = scan_logs(parsed)
-    records = apply_time_window(parsed, context)
-    signal, noise_stats = filter_noise(records, total_lines, MAX_SIGNAL_CLUSTERS)
+    signal, noise_stats = filter_noise(apply_time_window(parsed, context), total_lines, MAX_SIGNAL_CLUSTERS)
     correlation = correlate(signal, context)
     index = load_index(runbook_dir)
-
-    logs_sha256 = hashlib.sha256(log_text.encode("utf-8")).hexdigest()
     inputs = Inputs(
-        logs_sha256=logs_sha256,
+        logs_sha256=hashlib.sha256(log_text.encode("utf-8")).hexdigest(),
         runbooks_sha256=index.sha256,
         log_lines=total_lines,
         runbook_files=index.files,
@@ -263,29 +290,13 @@ def triage(
     grounded = ground(decision, candidates, {cluster.cluster_id for cluster in signal}, correlation.root.cluster_id)
     checklist = apply_context(grounded.checklist, context)
     root, root_cause = _root_cause(signal, correlation, grounded, decision.confidence)
-    severity, severity_rule = assess_severity(correlation.chain, context)
-    status = incident_status(has_signal=True, checklist_size=len(checklist))
-    services = correlation.services if root.service in correlation.services else [root.service, *correlation.services]
-    owner_step = index.get(checklist[0].step_id) if checklist else None
-    reason = (
-        "No runbook step reached the retrieval threshold for the root signal; escalating instead of inventing a fix."
-        if best_runbook(root_scores) is None
-        else "No grounded runbook step was selected; escalating instead of inventing a fix."
-    )
-
+    incident = _incident(root, correlation, context, len(checklist))
     return IncidentReport(
-        report_id=report_id(logs_sha256, index.sha256, context),
+        report_id=report_id(inputs.logs_sha256, index.sha256, context),
         inputs=inputs,
         mode="llm" if reasoner is not None and fallback_reason is None else "offline",
         fallback_reason=fallback_reason,
-        incident=Incident(
-            title=f"{root.service}: {root.template[:100]}",
-            severity=severity,
-            severity_rule=severity_rule,
-            status=status,
-            affected_services=services,
-            time_window=_time_window(correlation.chain),
-        ),
+        incident=incident,
         root_cause=root_cause,
         timeline=build_timeline(correlation),
         signal_clusters=[to_signal_cluster(cluster) for cluster in signal],
@@ -293,6 +304,6 @@ def triage(
         noise_stats=noise_stats,
         grounding=Grounding(all_steps_cited=_all_cited(index, checklist), rejected=grounded.rejected),
         security=security,
-        escalation=build_escalation(status, root.service, owner_step.owner if owner_step else None, reason),
+        escalation=_escalation(incident, root, index, checklist, best_runbook(root_scores) is not None),
         llm_usage=usage,
     )

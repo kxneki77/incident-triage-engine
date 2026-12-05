@@ -46,16 +46,22 @@ _LOG_LINES = 5
 
 
 class _Models(Protocol):
+    """The `models` service of `google.genai.Client`, reduced to the one call the reasoner makes."""
+
     def generate_content(
         self, *, model: str, contents: str, config: types.GenerateContentConfig
-    ) -> types.GenerateContentResponse: ...
+    ) -> types.GenerateContentResponse:
+        """Send one request and return the model's response."""
+        ...
 
 
 class GeminiClient(Protocol):
     """The part of `google.genai.Client` the reasoner uses; tests pass a fake with the same shape."""
 
     @property
-    def models(self) -> _Models: ...
+    def models(self) -> _Models:
+        """The models service, whose `generate_content` makes one request."""
+        ...
 
 
 def decision_schema(cluster_ids: Sequence[str], step_ids: Sequence[str]) -> dict[str, Any]:

@@ -32,6 +32,8 @@ function that implements it, and the test that proves it.
 | Log text is served as `text/plain` only, so it cannot run as script (XSS) | `api.get_sample` | `tests/test_api.py::test_samples_are_listed_with_titles_and_served_as_plain_text` |
 | Every error is `{"detail": "<message>"}`; validation errors do not echo a stack trace | `api._validation_error` | `tests/test_api.py::_assert_error` |
 
+**Known limit: pasted `log_text` that is not valid UTF-8 cannot be refused.** Starlette's form parser decodes text fields itself, falling back to latin-1, so invalid bytes arrive already decoded and the 415 check cannot see them. They are treated as ordinary text (redacted, parsed, fenced), and a NUL byte is still refused with 415. File uploads (`logs`) are read as raw bytes and checked strictly.
+
 ## Secrets and outbound calls
 
 | Control | Where | Proof |

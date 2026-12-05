@@ -60,7 +60,15 @@ from triage.config import MAX_LOG_BYTES, REPO_ROOT, Settings, load_settings
 from triage.engine import Reasoner, triage
 from triage.ingest import IngestError
 from triage.llm import gemini_reasoner
-from triage.schema import Environment, IncidentReport, UserContext, export_json_schema
+from triage.schema import (
+    MAX_CHANGE_NOTE_CHARS,
+    MAX_SERVICE_CHARS,
+    MAX_TIMESTAMP_CHARS,
+    Environment,
+    IncidentReport,
+    UserContext,
+    export_json_schema,
+)
 from triage.security import SECURITY_HEADERS, RateLimiter
 from triage.webhook import deliver
 
@@ -166,10 +174,10 @@ def rate_limit(request: Request, runtime: RuntimeDep) -> None:
 
 def context_form(
     environment: Annotated[Environment, Form()] = "prod",
-    service: Annotated[str | None, Form(max_length=80)] = None,
-    change_note: Annotated[str | None, Form(max_length=500)] = None,
-    window_start: Annotated[str | None, Form(max_length=40)] = None,
-    window_end: Annotated[str | None, Form(max_length=40)] = None,
+    service: Annotated[str | None, Form(max_length=MAX_SERVICE_CHARS)] = None,
+    change_note: Annotated[str | None, Form(max_length=MAX_CHANGE_NOTE_CHARS)] = None,
+    window_start: Annotated[str | None, Form(max_length=MAX_TIMESTAMP_CHARS)] = None,
+    window_end: Annotated[str | None, Form(max_length=MAX_TIMESTAMP_CHARS)] = None,
 ) -> UserContext:
     """Optional operator context from form fields; empty fields (as HTML forms send them) mean unset."""
     return UserContext(

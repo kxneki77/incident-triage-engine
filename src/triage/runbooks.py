@@ -102,6 +102,25 @@ class _Draft:
     in_fence: bool = False
     fence_indent: int = 0
 
+    def add_fenced_line(self, line: str, number: int) -> None:
+        """Add a line inside the step's code fence; the closing fence ends the command."""
+        self.line_end = number
+        if _FENCE.match(line):
+            self.in_fence = False
+        elif self.command is not None:
+            self.command.append(_dedent(line, self.fence_indent))
+
+    def add_line(self, line: str, number: int) -> None:
+        """Add a non-blank line after the step's first: an opening fence, or more action text."""
+        fence = _FENCE.match(line)
+        if fence:
+            self.in_fence = True
+            self.fence_indent = len(fence.group("indent"))
+            self.command = self.command if self.command is not None else []
+        elif self.command is None:
+            self.action.append(line.strip())
+        self.line_end = number
+
 
 def slugify(text: str) -> str:
     """Lowercase `text` and join its words with hyphens, for stable step IDs."""
@@ -148,11 +167,7 @@ def _read_steps(lines: list[str], body_start: int, title: str) -> list[_Draft]:
     previous_blank = False
     for number, line in enumerate(lines[body_start:], start=body_start + 1):
         if draft is not None and draft.in_fence:
-            draft.line_end = number
-            if _FENCE.match(line):
-                draft.in_fence = False
-            elif draft.command is not None:
-                draft.command.append(_dedent(line, draft.fence_indent))
+            draft.add_fenced_line(line, number)
             continue
         heading = _HEADING.match(line)
         item = _ITEM.match(line)
@@ -167,14 +182,7 @@ def _read_steps(lines: list[str], body_start: int, title: str) -> list[_Draft]:
             draft = _Draft(section, counts[slug], number, number, [item.group("text").strip()])
             drafts.append(draft)
         elif draft is not None and line.strip():
-            fence = _FENCE.match(line)
-            if fence:
-                draft.in_fence = True
-                draft.fence_indent = len(fence.group("indent"))
-                draft.command = draft.command if draft.command is not None else []
-            elif draft.command is None:
-                draft.action.append(line.strip())
-            draft.line_end = number
+            draft.add_line(line, number)
         previous_blank = not line.strip()
     return drafts
 

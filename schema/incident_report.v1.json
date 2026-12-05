@@ -686,7 +686,7 @@
     },
     "UserContext": {
       "additionalProperties": false,
-      "description": "Optional operator context that changes severity, ordering and approval gates.",
+      "description": "Optional operator context that changes severity, approval gates, the primary chain and the time window.",
       "properties": {
         "affected_service": {
           "anyOf": [

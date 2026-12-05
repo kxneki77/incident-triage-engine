@@ -43,6 +43,10 @@ _SEVERITY_WEIGHT: dict[Level, float] = {
     "ERROR": 50.0,
     "FATAL": 100.0,
 }
+_STACK_BONUS = 20.0  # a stack trace is strong evidence of a real failure
+_FAILURE_WORD_BONUS = 10.0  # "timeout", "refused", "exhausted" and similar words
+_CHANGE_BONUS = 15.0  # deploys and config changes often explain what follows
+_REPEAT_WEIGHT = 5.0  # repetition counts on a log scale, so spam cannot outweigh severity
 SIGNAL_LEVELS: frozenset[Level] = frozenset({"ERROR", "FATAL"})
 
 
@@ -104,12 +108,12 @@ def score_cluster(cluster: Cluster) -> float:
     """Score by severity, stack trace and failure words; repetition adds only log-scale weight."""
     score = _SEVERITY_WEIGHT[cluster.level]
     if cluster.stack:
-        score += 20.0
+        score += _STACK_BONUS
     if _FAILURE_WORDS.search(cluster.template):
-        score += 10.0
+        score += _FAILURE_WORD_BONUS
     if cluster.is_change:
-        score += 15.0
-    return round(score + 5.0 * math.log10(cluster.count + 1), 3)
+        score += _CHANGE_BONUS
+    return round(score + _REPEAT_WEIGHT * math.log10(cluster.count + 1), 3)
 
 
 def _cluster_id(level: str, service: str, template: str) -> str:

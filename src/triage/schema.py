@@ -47,15 +47,19 @@ class TriageDecision(StrictModel):
     confidence: float = Field(ge=0.0, le=1.0)
 
 
+MAX_SERVICE_CHARS = 80
+MAX_CHANGE_NOTE_CHARS = 500
+MAX_TIMESTAMP_CHARS = 40
+
 # --- the incident report --------------------------------------------------------------------
 
 
 class UserContext(StrictModel):
-    """Optional operator context that changes severity, ordering and approval gates."""
+    """Optional operator context that changes severity, approval gates, the primary chain and the time window."""
 
     environment: Environment = "prod"
-    affected_service: str | None = Field(default=None, max_length=80)
-    change_note: str | None = Field(default=None, max_length=500)
+    affected_service: str | None = Field(default=None, max_length=MAX_SERVICE_CHARS)
+    change_note: str | None = Field(default=None, max_length=MAX_CHANGE_NOTE_CHARS)
     window_start: str | None = Field(default=None, description="ISO-8601; earlier lines ignored.")
     window_end: str | None = Field(default=None, description="ISO-8601; later lines ignored.")
 

@@ -41,6 +41,7 @@ _REDACTION_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("email", re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b", re.IGNORECASE), REDACTED),
 )
 _CARD_CANDIDATE = re.compile(r"\b(?:\d[ -]?){12,18}\d\b")
+_CARD_MIN_DIGITS, _CARD_MAX_DIGITS = 13, 19  # card number lengths (ISO/IEC 7812)
 
 
 def _luhn_valid(digits: str) -> bool:
@@ -61,7 +62,7 @@ def _redact_cards(text: str, counts: Counter[str]) -> str:
 
     def replace(match: re.Match[str]) -> str:
         digits = re.sub(r"\D", "", match.group(0))
-        if 13 <= len(digits) <= 19 and _luhn_valid(digits):
+        if _CARD_MIN_DIGITS <= len(digits) <= _CARD_MAX_DIGITS and _luhn_valid(digits):
             counts["card_number"] += 1
             return REDACTED
         return match.group(0)
@@ -88,6 +89,7 @@ class InjectionHit:
     excerpt: str
 
 
+_EXCERPT_BEFORE, _EXCERPT_AFTER = 20, 40  # characters of context kept around an injection hit
 _INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("ignore_instructions", re.compile(r"(?i)\b(ignore|disregard|forget)\b.{0,40}\b(instructions|rules|prompt)\b")),
     ("role_override", re.compile(r"(?i)\byou are now\b|\bact as (an?|the) \w+|\bnew instructions\b")),
@@ -107,8 +109,8 @@ def scan_for_injection(text: str) -> list[InjectionHit]:
     for name, pattern in _INJECTION_PATTERNS:
         match = pattern.search(text)
         if match:
-            start = max(match.start() - 20, 0)
-            hits.append(InjectionHit(pattern=name, excerpt=text[start : match.end() + 40].strip()))
+            start = max(match.start() - _EXCERPT_BEFORE, 0)
+            hits.append(InjectionHit(pattern=name, excerpt=text[start : match.end() + _EXCERPT_AFTER].strip()))
     return hits
 
 
