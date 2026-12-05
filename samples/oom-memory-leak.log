@@ -1,0 +1,250 @@
+2026-12-05T02:00:07.511Z INFO  [api-gateway] GET /api/recommendations/3979 200 87ms trace=039efc58db12
+2026-12-05T02:00:27.244Z DEBUG [orders-api] cache hit key=product:3483 ttl=320s
+2026-12-05T02:00:35.078Z INFO  [checkout-web] session refreshed for user_id=80312 in 20ms
+{"ts": "2026-12-05T02:00:44.916Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "6cc578b9ee38"}
+2026-12-05T02:00:46.013Z INFO  [api-gateway] GET /api/search/2633 200 13ms trace=23ce32f54624
+2026-12-05T02:00:47.700Z INFO  [metrics] flushed 204 series to collector in 12ms
+2026-12-05T02:00:49.728Z DEBUG [orders-api] cache hit key=product:2766 ttl=367s
+2026-12-05T02:00:52.664Z INFO  [metrics] flushed 827 series to collector in 6ms
+2026-12-05T02:00:53.498Z INFO  [metrics] flushed 818 series to collector in 37ms
+2026-12-05T02:00:55.217Z DEBUG [orders-api] cache hit key=product:4235 ttl=395s
+2026-12-05T02:00:58.511Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:01:02.039Z INFO  [checkout-web] session refreshed for user_id=19272 in 13ms
+2026-12-05T02:01:06.687Z INFO  [redis] 308 keys expired in 4ms
+2026-12-05T02:01:23.426Z DEBUG [orders-api] cache hit key=product:1781 ttl=34s
+2026-12-05T02:01:25.007Z INFO  [metrics] flushed 783 series to collector in 57ms
+2026-12-05T02:01:26.119Z WARN  [api-gateway] slow request GET /api/cart/451 took 1076ms
+2026-12-05T02:01:30.000Z ERROR [cron] job nightly-report-cleanup exited with code 1 after 2s (retry scheduled)
+2026-12-05T02:01:43.935Z INFO  [redis] 83 keys expired in 22ms
+2026-12-05T02:02:02.619Z DEBUG [orders-api] cache hit key=product:748 ttl=159s
+2026-12-05T02:02:03.824Z INFO  [metrics] flushed 834 series to collector in 16ms
+2026-12-05T02:02:03.916Z WARN  [api-gateway] slow request GET /api/users/6969 took 1571ms
+2026-12-05T02:02:04.699Z INFO  [api-gateway] GET /api/search/2430 200 47ms trace=82664d4e6e20
+2026-12-05T02:02:14.582Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:02:15.891Z DEBUG [orders-api] cache hit key=product:4217 ttl=147s
+2026-12-05T02:02:16.568Z INFO  [checkout-web] session refreshed for user_id=88761 in 29ms
+2026-12-05T02:02:16.970Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+{"ts": "2026-12-05T02:02:17.722Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "3dde92b1afaa"}
+2026-12-05T02:02:22.306Z DEBUG [orders-api] cache hit key=product:3119 ttl=506s
+2026-12-05T02:02:31.844Z INFO  [redis] 283 keys expired in 21ms
+2026-12-05T02:02:32.873Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:02:33.466Z INFO  [checkout-web] session refreshed for user_id=17829 in 8ms
+2026-12-05T02:02:47.035Z INFO  [checkout-web] session refreshed for user_id=94823 in 12ms
+2026-12-05T02:03:00.376Z DEBUG [orders-api] cache hit key=product:3177 ttl=266s
+2026-12-05T02:03:00.589Z DEBUG [orders-api] cache hit key=product:3092 ttl=257s
+2026-12-05T02:03:12.881Z INFO  [checkout-web] session refreshed for user_id=1355 in 9ms
+2026-12-05T02:03:24.816Z DEBUG [orders-api] cache hit key=product:2379 ttl=462s
+2026-12-05T02:03:25.338Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:03:41.341Z INFO  [checkout-web] session refreshed for user_id=44223 in 39ms
+{"ts": "2026-12-05T02:03:46.415Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "95ed8166ef9a"}
+2026-12-05T02:03:46.557Z INFO  [api-gateway] GET /api/users/7175 200 40ms trace=aee8cf61549a
+2026-12-05T02:03:55.002Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:03:58.031Z INFO  [metrics] flushed 135 series to collector in 19ms
+2026-12-05T02:04:01.213Z INFO  [api-gateway] GET /api/recommendations/3121 200 35ms trace=7297cbd7c3b8
+2026-12-05T02:04:04.895Z WARN  [api-gateway] slow request GET /api/recommendations/6169 took 1975ms
+2026-12-05T02:04:05.131Z WARN  [api-gateway] slow request GET /api/orders/5731 took 912ms
+{"ts": "2026-12-05T02:04:07.763Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "cc822a4c75e6"}
+2026-12-05T02:04:14.082Z WARN  [api-gateway] slow request GET /api/cart/7142 took 1883ms
+2026-12-05T02:04:14.876Z INFO  [api-gateway] GET /api/search/7369 200 20ms trace=14ce8c4e2b92
+2026-12-05T02:04:21.648Z WARN  [api-gateway] slow request GET /api/catalog/1973 took 1377ms
+2026-12-05T02:04:29.644Z INFO  [checkout-web] session refreshed for user_id=11288 in 31ms
+2026-12-05T02:04:35.647Z INFO  [metrics] flushed 587 series to collector in 8ms
+2026-12-05T02:04:42.112Z WARN  [api-gateway] slow request GET /api/cart/7691 took 813ms
+2026-12-05T02:04:47.121Z WARN  [api-gateway] slow request GET /api/orders/4028 took 1919ms
+2026-12-05T02:04:52.609Z INFO  [checkout-web] session refreshed for user_id=13014 in 20ms
+2026-12-05T02:04:55.393Z WARN  [api-gateway] slow request GET /api/cart/3135 took 1330ms
+2026-12-05T02:04:55.635Z INFO  [checkout-web] session refreshed for user_id=88872 in 20ms
+2026-12-05T02:04:58.204Z DEBUG [orders-api] cache hit key=product:4675 ttl=11s
+2026-12-05T02:05:02.639Z INFO  [metrics] flushed 559 series to collector in 22ms
+2026-12-05T02:05:03.841Z INFO  [metrics] flushed 865 series to collector in 41ms
+2026-12-05T02:05:05.973Z INFO  [api-gateway] GET /api/users/3458 200 78ms trace=88c0c598896b
+2026-12-05T02:05:09.215Z INFO  [redis] 87 keys expired in 11ms
+{"ts": "2026-12-05T02:05:14.189Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "510517494cf0"}
+2026-12-05T02:05:14.994Z INFO  [metrics] flushed 311 series to collector in 14ms
+2026-12-05T02:05:16.465Z INFO  [metrics] flushed 406 series to collector in 39ms
+2026-12-05T02:05:17.769Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:05:22.215Z INFO  [metrics] flushed 560 series to collector in 54ms
+2026-12-05T02:05:28.497Z INFO  [api-gateway] GET /api/orders/244 200 31ms trace=e11b6a7c99b8
+{"ts": "2026-12-05T02:05:39.601Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "5b1c934ba298"}
+2026-12-05T02:05:53.174Z INFO  [redis] 5 keys expired in 26ms
+2026-12-05T02:06:01.695Z INFO  [api-gateway] GET /api/recommendations/8490 200 76ms trace=c91c04fcbbe0
+2026-12-05T02:06:04.098Z WARN  [api-gateway] slow request GET /api/orders/5698 took 1901ms
+2026-12-05T02:06:05.917Z WARN  [api-gateway] slow request GET /api/orders/1944 took 1350ms
+{"ts": "2026-12-05T02:06:07.136Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "8e2993cc3ac9"}
+2026-12-05T02:06:16.390Z INFO  [api-gateway] GET /api/cart/4215 200 10ms trace=6e5d7ca1afdd
+2026-12-05T02:06:24.674Z WARN  [api-gateway] slow request GET /api/search/6004 took 1281ms
+2026-12-05T02:06:27.540Z INFO  [checkout-web] session refreshed for user_id=5861 in 38ms
+2026-12-05T02:06:32.212Z INFO  [redis] 374 keys expired in 21ms
+2026-12-05T02:06:32.380Z INFO  [api-gateway] GET /api/catalog/1061 200 33ms trace=4a534e0509cb
+2026-12-05T02:06:42.213Z INFO  [redis] 87 keys expired in 5ms
+2026-12-05T02:06:44.919Z INFO  [checkout-web] session refreshed for user_id=94788 in 7ms
+{"ts": "2026-12-05T02:06:46.964Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "2dfe9bba92b5"}
+{"ts": "2026-12-05T02:06:56.723Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "00ded20689e6"}
+{"ts": "2026-12-05T02:06:59.505Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "a529a10b9433"}
+2026-12-05T02:07:05.226Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:07:05.289Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:07:13.527Z INFO  [metrics] flushed 554 series to collector in 42ms
+2026-12-05T02:07:18.454Z INFO  [metrics] flushed 272 series to collector in 31ms
+2026-12-05T02:07:31.786Z INFO  [checkout-web] session refreshed for user_id=89036 in 24ms
+2026-12-05T02:07:39.320Z INFO  [checkout-web] session refreshed for user_id=71758 in 37ms
+2026-12-05T02:07:41.587Z WARN  [api-gateway] slow request GET /api/users/5894 took 1517ms
+2026-12-05T02:07:52.755Z INFO  [redis] 156 keys expired in 8ms
+2026-12-05T02:07:54.532Z WARN  [api-gateway] slow request GET /api/cart/7183 took 1919ms
+2026-12-05T02:07:55.836Z INFO  [redis] 321 keys expired in 6ms
+2026-12-05T02:08:02.952Z INFO  [checkout-web] session refreshed for user_id=10293 in 31ms
+2026-12-05T02:08:12.464Z WARN  [api-gateway] slow request GET /api/catalog/6150 took 1385ms
+2026-12-05T02:08:15.904Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:08:26.133Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:08:29.324Z WARN  [api-gateway] slow request GET /api/users/7674 took 1002ms
+2026-12-05T02:08:31.666Z INFO  [checkout-web] session refreshed for user_id=3473 in 25ms
+{"ts": "2026-12-05T02:08:31.676Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "7597e5981014"}
+2026-12-05T02:08:40.944Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:08:44.235Z WARN  [api-gateway] slow request GET /api/users/7486 took 1539ms
+2026-12-05T02:08:44.317Z INFO  [api-gateway] GET /api/catalog/4065 200 45ms trace=09b771d0d8aa
+2026-12-05T02:08:46.918Z INFO  [checkout-web] session refreshed for user_id=27344 in 17ms
+{"ts": "2026-12-05T02:08:47.835Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "6a9c17272113"}
+2026-12-05T02:08:50.038Z INFO  [redis] 226 keys expired in 26ms
+{"ts": "2026-12-05T02:09:10.062Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "6d5efa716ed0"}
+2026-12-05T02:09:11.625Z INFO  [checkout-web] session refreshed for user_id=37205 in 25ms
+2026-12-05T02:09:12.896Z DEBUG [orders-api] cache hit key=product:2209 ttl=275s
+{"ts": "2026-12-05T02:09:32.696Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "c03ad5bec5c2"}
+2026-12-05T02:09:38.646Z WARN  [api-gateway] slow request GET /api/catalog/5035 took 1697ms
+2026-12-05T02:09:40.122Z INFO  [redis] 126 keys expired in 14ms
+2026-12-05T02:09:42.719Z INFO  [checkout-web] session refreshed for user_id=86394 in 31ms
+2026-12-05T02:10:07.277Z WARN  [api-gateway] slow request GET /api/users/7775 took 1727ms
+2026-12-05T02:10:10.007Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:10:10.685Z INFO  [metrics] flushed 411 series to collector in 31ms
+2026-12-05T02:10:14.625Z INFO  [metrics] flushed 144 series to collector in 41ms
+2026-12-05T02:10:15.300Z WARN  [api-gateway] slow request GET /api/cart/7150 took 1242ms
+2026-12-05T02:10:21.211Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:10:25.939Z INFO  [redis] 43 keys expired in 24ms
+2026-12-05T02:10:27.877Z INFO  [metrics] flushed 540 series to collector in 20ms
+2026-12-05T02:10:30.162Z INFO  [checkout-web] session refreshed for user_id=27597 in 10ms
+2026-12-05T02:10:42.536Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:10:46.195Z WARN  [api-gateway] slow request GET /api/orders/5437 took 1040ms
+2026-12-05T02:10:48.994Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:10:52.538Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:10:53.492Z DEBUG [orders-api] cache hit key=product:2787 ttl=366s
+2026-12-05T02:10:54.260Z INFO  [checkout-web] session refreshed for user_id=19925 in 4ms
+2026-12-05T02:11:04.054Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:11:08.758Z DEBUG [orders-api] cache hit key=product:4285 ttl=52s
+2026-12-05T02:11:14.246Z INFO  [redis] 197 keys expired in 5ms
+2026-12-05T02:11:20.655Z INFO  [checkout-web] session refreshed for user_id=67297 in 32ms
+2026-12-05T02:11:22.203Z WARN  [api-gateway] slow request GET /api/catalog/4976 took 1066ms
+2026-12-05T02:11:22.407Z DEBUG [orders-api] cache hit key=product:1334 ttl=30s
+2026-12-05T02:11:46.350Z DEBUG [orders-api] cache hit key=product:3317 ttl=416s
+2026-12-05T02:11:50.015Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:11:54.371Z INFO  [metrics] flushed 204 series to collector in 58ms
+2026-12-05T02:11:54.679Z DEBUG [orders-api] cache hit key=product:293 ttl=217s
+2026-12-05T02:11:56.550Z INFO  [api-gateway] GET /api/orders/458 200 73ms trace=ef637c958da9
+2026-12-05T02:12:04.922Z INFO  [checkout-web] session refreshed for user_id=40983 in 5ms
+2026-12-05T02:12:14.183Z INFO  [checkout-web] session refreshed for user_id=45371 in 18ms
+2026-12-05T02:12:17.289Z INFO  [metrics] flushed 868 series to collector in 50ms
+2026-12-05T02:12:17.712Z INFO  [metrics] flushed 346 series to collector in 49ms
+2026-12-05T02:12:37.414Z DEBUG [orders-api] cache hit key=product:3944 ttl=400s
+2026-12-05T02:12:58.411Z INFO  [checkout-web] session refreshed for user_id=56993 in 3ms
+2026-12-05T02:13:03.509Z INFO  [api-gateway] GET /api/search/6697 200 18ms trace=02691928f9a4
+2026-12-05T02:13:08.026Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:13:13.454Z INFO  [checkout-web] session refreshed for user_id=20680 in 27ms
+2026-12-05T02:13:16.786Z WARN  [api-gateway] slow request GET /api/orders/6812 took 1208ms
+2026-12-05T02:13:21.761Z DEBUG [orders-api] cache hit key=product:4766 ttl=69s
+2026-12-05T02:13:29.714Z DEBUG [orders-api] cache hit key=product:822 ttl=570s
+2026-12-05T02:13:33.085Z INFO  [api-gateway] GET /api/search/5507 200 15ms trace=4bdb1dc43c14
+2026-12-05T02:13:35.689Z INFO  [api-gateway] GET /api/recommendations/6427 200 17ms trace=61fc3fded22d
+2026-12-05T02:13:37.457Z INFO  [redis] 74 keys expired in 24ms
+2026-12-05T02:13:40.000Z ERROR [payments-worker] Unhandled exception in consumer thread payment-events-248 trace=697684c371595888
+java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.util.Arrays.copyOf(Arrays.java:3512)
+	at com.shop.payments.ReceiptCache.put(ReceiptCache.java:57)
+	at com.shop.payments.PaymentEventConsumer.handle(PaymentEventConsumer.java:112)
+2026-12-05T02:13:44.193Z DEBUG [orders-api] cache hit key=product:4860 ttl=426s
+2026-12-05T02:13:46.000Z ERROR [kubelet] Container payments-worker in pod payments-worker-7d9f8c6b5-x2k4p was OOMKilled (exit code 137, memory limit 2Gi)
+2026-12-05T02:13:53.602Z WARN  [api-gateway] slow request GET /api/orders/7562 took 1021ms
+2026-12-05T02:13:55.959Z DEBUG [orders-api] cache hit key=product:839 ttl=50s
+{"ts": "2026-12-05T02:13:56.258Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "41544842c034"}
+2026-12-05T02:14:00.000Z ERROR [kubelet] Back-off restarting failed container payments-worker in pod payments-worker-7d9f8c6b5-x2k4p (CrashLoopBackOff)
+2026-12-05T02:14:00.992Z INFO  [checkout-web] session refreshed for user_id=18215 in 14ms
+2026-12-05T02:14:12.497Z WARN  [api-gateway] slow request GET /api/cart/8640 took 974ms
+2026-12-05T02:14:15.629Z INFO  [api-gateway] GET /api/catalog/9931 200 15ms trace=07ad2814da8c
+2026-12-05T02:14:19.141Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:14:30.037Z ERROR [kubelet] Back-off restarting failed container payments-worker in pod payments-worker-7d9f8c6b5-x2k4p (CrashLoopBackOff)
+2026-12-05T02:14:32.969Z INFO  [checkout-web] session refreshed for user_id=45405 in 18ms
+2026-12-05T02:14:39.403Z DEBUG [orders-api] cache hit key=product:2973 ttl=454s
+2026-12-05T02:14:39.999Z INFO  [metrics] flushed 181 series to collector in 33ms
+2026-12-05T02:14:40.037Z ERROR [payments-worker] Unhandled exception in consumer thread payment-events-35 trace=490cd75afa9f33a0
+java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.util.Arrays.copyOf(Arrays.java:3512)
+	at com.shop.payments.ReceiptCache.put(ReceiptCache.java:57)
+	at com.shop.payments.PaymentEventConsumer.handle(PaymentEventConsumer.java:112)
+{"ts": "2026-12-05T02:14:45.099Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "3857ca3b4fe0"}
+2026-12-05T02:14:46.037Z ERROR [kubelet] Container payments-worker in pod payments-worker-7d9f8c6b5-x2k4p was OOMKilled (exit code 137, memory limit 2Gi)
+2026-12-05T02:14:47.004Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:14:56.014Z INFO  [metrics] flushed 823 series to collector in 52ms
+2026-12-05T02:14:58.961Z DEBUG [orders-api] cache hit key=product:4154 ttl=580s
+2026-12-05T02:15:00.074Z ERROR [kubelet] Back-off restarting failed container payments-worker in pod payments-worker-7d9f8c6b5-x2k4p (CrashLoopBackOff)
+2026-12-05T02:15:00.304Z DEBUG [orders-api] cache hit key=product:2076 ttl=97s
+2026-12-05T02:15:01.492Z INFO  [checkout-web] session refreshed for user_id=69840 in 8ms
+{"ts": "2026-12-05T02:15:01.770Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "6683544a0c9e"}
+2026-12-05T02:15:16.608Z INFO  [api-gateway] GET /api/cart/8122 200 81ms trace=9af12b607912
+2026-12-05T02:15:17.583Z INFO  [checkout-web] session refreshed for user_id=88189 in 8ms
+{"ts": "2026-12-05T02:15:19.462Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "8a8f644be07b"}
+2026-12-05T02:15:30.111Z ERROR [kubelet] Back-off restarting failed container payments-worker in pod payments-worker-7d9f8c6b5-x2k4p (CrashLoopBackOff)
+2026-12-05T02:15:37.669Z INFO  [metrics] flushed 654 series to collector in 38ms
+2026-12-05T02:15:40.074Z ERROR [payments-worker] Unhandled exception in consumer thread payment-events-169 trace=f3b324b48dbad8dd
+java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.util.Arrays.copyOf(Arrays.java:3512)
+	at com.shop.payments.ReceiptCache.put(ReceiptCache.java:57)
+	at com.shop.payments.PaymentEventConsumer.handle(PaymentEventConsumer.java:112)
+2026-12-05T02:15:46.074Z ERROR [kubelet] Container payments-worker in pod payments-worker-7d9f8c6b5-x2k4p was OOMKilled (exit code 137, memory limit 2Gi)
+2026-12-05T02:15:46.295Z INFO  [redis] 117 keys expired in 19ms
+2026-12-05T02:15:46.566Z DEBUG [orders-api] cache hit key=product:4350 ttl=485s
+2026-12-05T02:15:57.345Z INFO  [checkout-web] session refreshed for user_id=91255 in 16ms
+2026-12-05T02:16:00.148Z ERROR [kubelet] Back-off restarting failed container payments-worker in pod payments-worker-7d9f8c6b5-x2k4p (CrashLoopBackOff)
+2026-12-05T02:16:05.156Z INFO  [metrics] flushed 836 series to collector in 22ms
+2026-12-05T02:16:06.771Z DEBUG [orders-api] cache hit key=product:480 ttl=440s
+{"ts": "2026-12-05T02:16:19.293Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "350ed7fbfa42"}
+2026-12-05T02:16:20.911Z INFO  [metrics] flushed 696 series to collector in 31ms
+2026-12-05T02:16:24.190Z INFO  [redis] 341 keys expired in 12ms
+2026-12-05T02:16:30.185Z ERROR [kubelet] Back-off restarting failed container payments-worker in pod payments-worker-7d9f8c6b5-x2k4p (CrashLoopBackOff)
+2026-12-05T02:16:46.340Z WARN  [api-gateway] slow request GET /api/catalog/2439 took 1751ms
+2026-12-05T02:16:48.383Z WARN  [api-gateway] slow request GET /api/orders/3644 took 1469ms
+2026-12-05T02:16:49.355Z DEBUG [orders-api] cache hit key=product:2631 ttl=285s
+{"ts": "2026-12-05T02:16:53.821Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "97dbe1545418"}
+2026-12-05T02:16:57.061Z INFO  [metrics] flushed 413 series to collector in 40ms
+2026-12-05T02:17:01.299Z WARN  [api-gateway] slow request GET /api/recommendations/6857 took 1847ms
+2026-12-05T02:17:01.539Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:17:05.427Z DEBUG [orders-api] cache hit key=product:1852 ttl=398s
+2026-12-05T02:17:08.036Z WARN  [api-gateway] slow request GET /api/cart/8191 took 1656ms
+2026-12-05T02:17:08.953Z INFO  [api-gateway] GET /api/cart/8900 200 61ms trace=f283f7d54019
+2026-12-05T02:17:15.414Z INFO  [api-gateway] GET /api/orders/1543 200 84ms trace=c472332b400f
+2026-12-05T02:17:15.564Z INFO  [metrics] flushed 893 series to collector in 53ms
+{"ts": "2026-12-05T02:17:20.656Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "550a634663b0"}
+2026-12-05T02:17:23.246Z DEBUG [orders-api] cache hit key=product:4375 ttl=195s
+2026-12-05T02:17:27.159Z INFO  [metrics] flushed 821 series to collector in 24ms
+2026-12-05T02:17:33.270Z INFO  [redis] 184 keys expired in 14ms
+2026-12-05T02:17:36.931Z INFO  [checkout-web] session refreshed for user_id=46643 in 31ms
+2026-12-05T02:17:38.323Z WARN  [api-gateway] slow request GET /api/users/6257 took 1041ms
+{"ts": "2026-12-05T02:17:38.856Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "46175a856aec"}
+2026-12-05T02:17:44.683Z INFO  [metrics] flushed 640 series to collector in 31ms
+2026-12-05T02:18:02.260Z INFO  [api-gateway] GET /api/cart/7579 200 88ms trace=a75ca47a86cc
+2026-12-05T02:18:04.572Z DEBUG [orders-api] cache hit key=product:3588 ttl=488s
+2026-12-05T02:18:05.831Z INFO  [redis] 54 keys expired in 19ms
+{"ts": "2026-12-05T02:18:17.113Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "10f5cc252ac5"}
+2026-12-05T02:18:35.858Z DEBUG [orders-api] cache hit key=product:748 ttl=213s
+2026-12-05T02:18:41.404Z WARN  [api-gateway] slow request GET /api/orders/8467 took 1138ms
+2026-12-05T02:18:51.359Z INFO  [api-gateway] GET /api/cart/1635 200 64ms trace=c7a4fb791084
+2026-12-05T02:18:54.326Z DEBUG [orders-api] cache hit key=product:4325 ttl=164s
+2026-12-05T02:19:07.286Z INFO  [api-gateway] GET /api/recommendations/680 200 42ms trace=0942545fca61
+2026-12-05T02:19:12.231Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:19:15.710Z INFO  [api-gateway] GET /api/orders/1063 200 83ms trace=5b0581e3131d
+2026-12-05T02:19:19.182Z INFO  [checkout-web] session refreshed for user_id=34728 in 26ms
+2026-12-05T02:19:22.843Z INFO  [metrics] flushed 495 series to collector in 49ms
+{"ts": "2026-12-05T02:19:26.792Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "c5d775e3a5c1"}
+{"ts": "2026-12-05T02:19:35.230Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "adcd62d072d6"}
+2026-12-05T02:19:39.455Z INFO  [checkout-web] session refreshed for user_id=6211 in 35ms
+2026-12-05T02:19:44.583Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:19:46.435Z DEBUG [orders-api] cache hit key=product:1941 ttl=598s
+2026-12-05T02:19:47.242Z INFO  [api-gateway] GET /api/users/8088 200 54ms trace=3f5a5a4b3989
+2026-12-05T02:19:51.677Z INFO  [redis] 32 keys expired in 2ms
+2026-12-05T02:19:58.586Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:19:59.105Z WARN  [api-gateway] slow request GET /api/recommendations/7456 took 1285ms

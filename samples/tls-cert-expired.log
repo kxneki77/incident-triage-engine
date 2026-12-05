@@ -1,0 +1,250 @@
+2026-12-05T02:00:01.861Z WARN  [api-gateway] slow request GET /api/search/5760 took 1218ms
+2026-12-05T02:00:04.007Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:00:13.462Z INFO  [metrics] flushed 151 series to collector in 35ms
+{"ts": "2026-12-05T02:00:16.236Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "899ffa1b14a9"}
+2026-12-05T02:00:17.164Z INFO  [checkout-web] session refreshed for user_id=88149 in 4ms
+2026-12-05T02:00:26.370Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:00:26.392Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:00:30.569Z DEBUG [orders-api] cache hit key=product:1592 ttl=218s
+2026-12-05T02:00:49.589Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:01:00.000Z ERROR [search-indexer] failed to refresh synonyms file: 404 Not Found (will retry in 300s)
+2026-12-05T02:01:11.767Z INFO  [api-gateway] GET /api/orders/7020 200 57ms trace=5686ff520b9e
+2026-12-05T02:01:29.261Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:01:35.383Z INFO  [metrics] flushed 873 series to collector in 47ms
+2026-12-05T02:02:00.714Z INFO  [metrics] flushed 568 series to collector in 21ms
+2026-12-05T02:02:01.232Z WARN  [api-gateway] slow request GET /api/cart/3395 took 1322ms
+{"ts": "2026-12-05T02:03:07.718Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "80b7ce0d0773"}
+2026-12-05T02:03:13.778Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:03:25.911Z INFO  [api-gateway] GET /api/recommendations/8972 200 81ms trace=52e463f3b5aa
+{"ts": "2026-12-05T02:03:28.336Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "d29896f15b43"}
+2026-12-05T02:03:30.382Z INFO  [checkout-web] session refreshed for user_id=70814 in 27ms
+2026-12-05T02:03:49.339Z WARN  [api-gateway] slow request GET /api/orders/3741 took 1794ms
+2026-12-05T02:04:08.588Z DEBUG [orders-api] cache hit key=product:1225 ttl=389s
+2026-12-05T02:04:19.360Z WARN  [api-gateway] slow request GET /api/orders/3642 took 1289ms
+2026-12-05T02:04:53.293Z INFO  [checkout-web] session refreshed for user_id=85581 in 25ms
+{"ts": "2026-12-05T02:04:54.147Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "00074a9dce38"}
+2026-12-05T02:04:56.023Z DEBUG [orders-api] cache hit key=product:1788 ttl=312s
+{"ts": "2026-12-05T02:05:07.424Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "1d45024d15b2"}
+2026-12-05T02:05:10.809Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:05:29.843Z DEBUG [orders-api] cache hit key=product:1017 ttl=228s
+2026-12-05T02:05:37.626Z INFO  [checkout-web] session refreshed for user_id=67768 in 18ms
+2026-12-05T02:05:51.185Z INFO  [metrics] flushed 437 series to collector in 51ms
+2026-12-05T02:05:51.502Z INFO  [api-gateway] GET /api/orders/3663 200 46ms trace=ae9fc34bc477
+2026-12-05T02:06:06.412Z INFO  [api-gateway] GET /api/orders/3321 200 18ms trace=1bd09446164b
+2026-12-05T02:06:10.749Z INFO  [redis] 347 keys expired in 28ms
+2026-12-05T02:06:12.568Z INFO  [metrics] flushed 349 series to collector in 20ms
+{"ts": "2026-12-05T02:06:24.399Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "8b09e4016ac9"}
+2026-12-05T02:06:26.395Z INFO  [redis] 222 keys expired in 7ms
+2026-12-05T02:06:29.451Z WARN  [api-gateway] slow request GET /api/catalog/7511 took 1235ms
+2026-12-05T02:06:35.154Z INFO  [api-gateway] GET /api/catalog/7888 200 53ms trace=5b6be3612eda
+2026-12-05T02:06:40.000Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=8975d048f5f58b49
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:06:40.058Z DEBUG [orders-api] cache hit key=product:1682 ttl=220s
+2026-12-05T02:06:41.000Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=8975d048f5f58b49
+{"ts": "2026-12-05T02:06:42.000Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.208:51234: remote error: tls: bad certificate"}
+2026-12-05T02:06:43.790Z DEBUG [orders-api] cache hit key=product:1097 ttl=172s
+2026-12-05T02:06:52.037Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=9cbda462f866fac8
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:06:53.037Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=9cbda462f866fac8
+{"ts": "2026-12-05T02:06:57.860Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "6a1c51390b71"}
+{"ts": "2026-12-05T02:06:58.037Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.49:51234: remote error: tls: bad certificate"}
+2026-12-05T02:07:04.074Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=04da1f9349d8eda3
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:07:04.204Z INFO  [metrics] flushed 423 series to collector in 10ms
+{"ts": "2026-12-05T02:07:04.630Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "3db8d3a98d0d"}
+2026-12-05T02:07:05.074Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=04da1f9349d8eda3
+2026-12-05T02:07:11.363Z INFO  [api-gateway] GET /api/recommendations/9196 200 76ms trace=2d9cefded4a0
+{"ts": "2026-12-05T02:07:14.074Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.238:51234: remote error: tls: bad certificate"}
+2026-12-05T02:07:16.111Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=29d67fd39ec6f0ad
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:07:16.752Z INFO  [api-gateway] GET /api/recommendations/8839 200 5ms trace=a7f7f2555764
+2026-12-05T02:07:17.111Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=29d67fd39ec6f0ad
+2026-12-05T02:07:28.148Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=719c70cacadb7f5b
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:07:29.148Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=719c70cacadb7f5b
+{"ts": "2026-12-05T02:07:30.111Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.81:51234: remote error: tls: bad certificate"}
+2026-12-05T02:07:30.021Z INFO  [redis] 145 keys expired in 19ms
+2026-12-05T02:07:30.451Z DEBUG [orders-api] cache hit key=product:3031 ttl=58s
+2026-12-05T02:07:35.868Z INFO  [redis] 217 keys expired in 22ms
+2026-12-05T02:07:40.185Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=adc6f2a4f5a1f31b
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:07:41.185Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=adc6f2a4f5a1f31b
+{"ts": "2026-12-05T02:07:46.148Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.133:51234: remote error: tls: bad certificate"}
+2026-12-05T02:07:48.052Z INFO  [metrics] flushed 329 series to collector in 48ms
+2026-12-05T02:07:51.395Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:07:52.222Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=f3785e870e92341c
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:07:53.222Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=f3785e870e92341c
+2026-12-05T02:07:58.558Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+{"ts": "2026-12-05T02:08:02.185Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.119:51234: remote error: tls: bad certificate"}
+2026-12-05T02:08:04.259Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=627fe5962907247c
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:08:05.259Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=627fe5962907247c
+{"ts": "2026-12-05T02:08:05.705Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "caee7101010f"}
+2026-12-05T02:08:09.502Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:08:16.296Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=87ac975f443c4445
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:08:16.080Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:08:17.296Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=87ac975f443c4445
+2026-12-05T02:08:17.005Z INFO  [metrics] flushed 854 series to collector in 11ms
+{"ts": "2026-12-05T02:08:18.222Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.11:51234: remote error: tls: bad certificate"}
+2026-12-05T02:08:19.394Z WARN  [api-gateway] slow request GET /api/catalog/883 took 1091ms
+2026-12-05T02:08:28.333Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=5aabcc9e976ccee4
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:08:29.333Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=5aabcc9e976ccee4
+{"ts": "2026-12-05T02:08:34.259Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.88:51234: remote error: tls: bad certificate"}
+2026-12-05T02:08:40.370Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=c809a9c0ad75e6a5
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:08:41.370Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=c809a9c0ad75e6a5
+2026-12-05T02:08:48.094Z INFO  [metrics] flushed 346 series to collector in 37ms
+{"ts": "2026-12-05T02:08:50.296Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.220:51234: remote error: tls: bad certificate"}
+2026-12-05T02:08:52.407Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=a5fb20778f26fd13
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:08:53.407Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=a5fb20778f26fd13
+2026-12-05T02:09:01.003Z INFO  [redis] 276 keys expired in 5ms
+2026-12-05T02:09:04.444Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=3c6f7adf92b6d2f5
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:09:05.444Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=3c6f7adf92b6d2f5
+{"ts": "2026-12-05T02:09:06.333Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.83:51234: remote error: tls: bad certificate"}
+2026-12-05T02:09:08.567Z INFO  [api-gateway] GET /api/catalog/9594 200 52ms trace=c42815a1396b
+2026-12-05T02:09:13.516Z INFO  [redis] 344 keys expired in 28ms
+2026-12-05T02:09:16.481Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=d68550a78e046d79
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:09:17.481Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=d68550a78e046d79
+2026-12-05T02:09:17.926Z INFO  [api-gateway] GET /api/orders/7664 200 22ms trace=dcecc2b9770f
+{"ts": "2026-12-05T02:09:19.232Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "1041e96a012b"}
+{"ts": "2026-12-05T02:09:22.370Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.154:51234: remote error: tls: bad certificate"}
+2026-12-05T02:09:28.518Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=23b9779a496bb2fc
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:09:29.518Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=23b9779a496bb2fc
+{"ts": "2026-12-05T02:09:38.407Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.143:51234: remote error: tls: bad certificate"}
+2026-12-05T02:09:40.555Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=f4df9ee11fe76bae
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:09:41.555Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=f4df9ee11fe76bae
+2026-12-05T02:09:52.592Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=42d778760ba5ae47
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:09:52.104Z INFO  [metrics] flushed 338 series to collector in 54ms
+2026-12-05T02:09:53.592Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=42d778760ba5ae47
+{"ts": "2026-12-05T02:09:54.444Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.229:51234: remote error: tls: bad certificate"}
+2026-12-05T02:10:04.629Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=abc3030a81e4af2e
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:10:05.629Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=abc3030a81e4af2e
+2026-12-05T02:10:05.974Z DEBUG [orders-api] cache hit key=product:2694 ttl=393s
+2026-12-05T02:10:09.580Z INFO  [metrics] flushed 840 series to collector in 25ms
+{"ts": "2026-12-05T02:10:10.481Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.60:51234: remote error: tls: bad certificate"}
+2026-12-05T02:10:16.666Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=eaa818960a447e05
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:10:17.666Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=eaa818960a447e05
+{"ts": "2026-12-05T02:10:26.518Z", "level": "error", "service": "auth-service", "msg": "http: TLS handshake error from 10.0.4.64:51234: remote error: tls: bad certificate"}
+2026-12-05T02:10:28.703Z ERROR [checkout-web] TLS handshake to auth-service.internal:443 failed: x509: certificate has expired or is not yet valid trace=6fc6bc5e8116b256
+javax.net.ssl.SSLHandshakeException: PKIX path validation failed: java.security.cert.CertificateExpiredException: NotAfter: Sat Dec 05 00:00:00 UTC 2026
+	at java.base/sun.security.ssl.Alert.createSSLException(Alert.java:130)
+	at com.shop.checkout.AuthClient.validate(AuthClient.java:48)
+2026-12-05T02:10:29.703Z ERROR [checkout-web] POST /api/checkout/session failed: auth token validation unavailable (upstream auth-service) trace=6fc6bc5e8116b256
+2026-12-05T02:10:38.722Z INFO  [metrics] flushed 491 series to collector in 27ms
+2026-12-05T02:10:41.877Z INFO  [checkout-web] session refreshed for user_id=22957 in 10ms
+2026-12-05T02:10:55.897Z DEBUG [orders-api] cache hit key=product:1795 ttl=580s
+2026-12-05T02:11:05.776Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:11:31.880Z WARN  [api-gateway] slow request GET /api/cart/9153 took 1915ms
+2026-12-05T02:11:39.730Z INFO  [api-gateway] GET /api/users/5444 200 84ms trace=c5d3fe777dd3
+2026-12-05T02:11:48.667Z INFO  [metrics] flushed 676 series to collector in 58ms
+2026-12-05T02:12:01.241Z INFO  [api-gateway] GET /api/recommendations/100 200 31ms trace=44e6a19b8745
+2026-12-05T02:12:04.179Z INFO  [redis] 289 keys expired in 22ms
+2026-12-05T02:12:25.004Z WARN  [api-gateway] slow request GET /api/orders/8446 took 977ms
+2026-12-05T02:12:26.148Z DEBUG [orders-api] cache hit key=product:4401 ttl=99s
+2026-12-05T02:12:27.341Z INFO  [redis] 321 keys expired in 1ms
+2026-12-05T02:12:32.031Z INFO  [api-gateway] GET /api/cart/3541 200 21ms trace=3bc549c183da
+2026-12-05T02:12:35.030Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:12:35.040Z INFO  [metrics] flushed 503 series to collector in 15ms
+2026-12-05T02:12:52.123Z INFO  [api-gateway] GET /api/users/677 200 45ms trace=3a6c327546e6
+2026-12-05T02:12:53.237Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+{"ts": "2026-12-05T02:12:57.657Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "27c63e78893c"}
+2026-12-05T02:13:01.014Z DEBUG [orders-api] cache hit key=product:46 ttl=241s
+{"ts": "2026-12-05T02:13:05.458Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "173f85fa3cd7"}
+{"ts": "2026-12-05T02:13:05.810Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "ad06c7cd0a95"}
+2026-12-05T02:13:08.000Z INFO  [checkout-web] session refreshed for user_id=2171 in 21ms
+2026-12-05T02:13:12.012Z WARN  [api-gateway] slow request GET /api/orders/2765 took 859ms
+2026-12-05T02:13:14.840Z INFO  [api-gateway] GET /api/orders/5780 200 74ms trace=b1c6ea5ff5d4
+2026-12-05T02:13:24.966Z DEBUG [orders-api] cache hit key=product:4527 ttl=40s
+{"ts": "2026-12-05T02:13:25.043Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "b4d8aaea8467"}
+2026-12-05T02:13:30.777Z INFO  [redis] 289 keys expired in 22ms
+2026-12-05T02:13:32.684Z INFO  [metrics] flushed 265 series to collector in 45ms
+2026-12-05T02:13:33.057Z WARN  [api-gateway] slow request GET /api/cart/6680 took 1610ms
+2026-12-05T02:13:36.208Z DEBUG [orders-api] cache hit key=product:2373 ttl=289s
+2026-12-05T02:14:01.979Z INFO  [redis] 194 keys expired in 13ms
+2026-12-05T02:14:07.640Z INFO  [api-gateway] GET /api/users/9777 200 80ms trace=ae9a64872241
+2026-12-05T02:14:41.696Z INFO  [metrics] flushed 173 series to collector in 30ms
+2026-12-05T02:14:46.976Z INFO  [redis] 361 keys expired in 24ms
+2026-12-05T02:14:59.030Z INFO  [api-gateway] GET /api/recommendations/9604 200 25ms trace=ac11b35bb711
+2026-12-05T02:15:05.274Z INFO  [checkout-web] session refreshed for user_id=16644 in 18ms
+2026-12-05T02:15:18.446Z INFO  [checkout-web] session refreshed for user_id=18973 in 24ms
+2026-12-05T02:15:19.027Z WARN  [api-gateway] slow request GET /api/cart/1376 took 1650ms
+2026-12-05T02:15:23.059Z INFO  [metrics] flushed 213 series to collector in 34ms
+2026-12-05T02:15:25.059Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:15:29.089Z DEBUG [orders-api] cache hit key=product:4798 ttl=300s
+2026-12-05T02:15:36.926Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:15:38.474Z INFO  [api-gateway] GET /api/orders/1461 200 14ms trace=d12ecf438599
+2026-12-05T02:15:52.319Z INFO  [checkout-web] session refreshed for user_id=67194 in 26ms
+2026-12-05T02:16:02.349Z INFO  [metrics] flushed 776 series to collector in 18ms
+2026-12-05T02:16:09.333Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:16:12.227Z INFO  [checkout-web] session refreshed for user_id=43146 in 17ms
+2026-12-05T02:16:27.067Z INFO  [redis] 155 keys expired in 1ms
+2026-12-05T02:16:27.490Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:16:33.497Z DEBUG [orders-api] cache hit key=product:2430 ttl=223s
+2026-12-05T02:16:41.958Z INFO  [metrics] flushed 126 series to collector in 11ms
+{"ts": "2026-12-05T02:16:42.840Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "ede9ddf3b8d2"}
+2026-12-05T02:16:55.494Z INFO  [api-gateway] GET /api/cart/8443 200 5ms trace=23715153a042
+2026-12-05T02:17:01.753Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:17:46.784Z INFO  [redis] 219 keys expired in 23ms
+{"ts": "2026-12-05T02:18:11.023Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "7d13a8aede4d"}
+2026-12-05T02:18:15.398Z DEBUG [orders-api] cache hit key=product:4702 ttl=190s
+2026-12-05T02:18:23.790Z DEBUG [orders-api] cache hit key=product:701 ttl=126s
+2026-12-05T02:18:45.299Z INFO  [redis] 159 keys expired in 9ms
+2026-12-05T02:18:54.176Z INFO  [checkout-web] session refreshed for user_id=48933 in 20ms
+2026-12-05T02:19:03.800Z INFO  [redis] 16 keys expired in 19ms
+2026-12-05T02:19:08.651Z DEBUG [orders-api] cache hit key=product:4076 ttl=440s
+2026-12-05T02:19:14.546Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:19:19.029Z WARN  [api-gateway] slow request GET /api/cart/2698 took 919ms
+2026-12-05T02:19:30.383Z INFO  [redis] 231 keys expired in 22ms
+2026-12-05T02:19:34.806Z DEBUG [orders-api] cache hit key=product:3121 ttl=109s
+2026-12-05T02:19:38.934Z INFO  [redis] 42 keys expired in 8ms
+{"ts": "2026-12-05T02:19:43.498Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "36d667eb9436"}
+2026-12-05T02:19:55.431Z DEBUG [orders-api] cache hit key=product:2818 ttl=271s

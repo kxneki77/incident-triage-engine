@@ -1,0 +1,250 @@
+2026-12-05T02:00:02.568Z INFO  [redis] 378 keys expired in 3ms
+2026-12-05T02:00:12.705Z INFO  [metrics] flushed 810 series to collector in 36ms
+2026-12-05T02:00:18.328Z INFO  [api-gateway] GET /api/catalog/5526 200 7ms trace=70cf88642596
+2026-12-05T02:00:41.792Z DEBUG [orders-api] cache hit key=product:592 ttl=117s
+2026-12-05T02:00:50.387Z WARN  [api-gateway] slow request GET /api/cart/4823 took 1264ms
+2026-12-05T02:01:00.088Z WARN  [api-gateway] slow request GET /api/search/4302 took 1234ms
+2026-12-05T02:01:01.998Z INFO  [metrics] flushed 828 series to collector in 21ms
+{"ts": "2026-12-05T02:01:17.572Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "f5b3b1ef07bf"}
+2026-12-05T02:01:21.017Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:01:22.986Z INFO  [api-gateway] GET /api/recommendations/9074 200 68ms trace=39f46dc368a8
+2026-12-05T02:01:33.456Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:01:34.789Z INFO  [api-gateway] GET /api/recommendations/4542 200 55ms trace=9be9388a081d
+2026-12-05T02:01:39.339Z INFO  [metrics] flushed 163 series to collector in 42ms
+2026-12-05T02:01:40.000Z ERROR [mailer] SMTP send to relay.internal failed: 421 Service not available, closing transmission channel (queued for retry)
+{"ts": "2026-12-05T02:01:58.899Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "e28729e3f94b"}
+2026-12-05T02:02:01.421Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:02:05.436Z INFO  [api-gateway] GET /api/search/9892 200 61ms trace=89dde60ef02e
+{"ts": "2026-12-05T02:02:05.623Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "e794b9e53d84"}
+2026-12-05T02:02:28.575Z INFO  [checkout-web] session refreshed for user_id=1509 in 24ms
+2026-12-05T02:03:34.638Z INFO  [metrics] flushed 172 series to collector in 37ms
+2026-12-05T02:03:59.788Z INFO  [api-gateway] GET /api/catalog/3895 200 50ms trace=17e28d7a95ce
+2026-12-05T02:04:06.282Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:04:16.944Z WARN  [api-gateway] slow request GET /api/orders/5075 took 1515ms
+2026-12-05T02:04:37.218Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:04:44.366Z INFO  [api-gateway] GET /api/recommendations/3921 200 79ms trace=29d4e8363148
+2026-12-05T02:04:49.838Z INFO  [api-gateway] GET /api/recommendations/4127 200 29ms trace=3db7601717b6
+2026-12-05T02:04:55.322Z INFO  [api-gateway] GET /api/catalog/1727 200 63ms trace=e6c7c8ef070a
+2026-12-05T02:05:10.494Z DEBUG [orders-api] cache hit key=product:4388 ttl=307s
+2026-12-05T02:05:13.963Z INFO  [checkout-web] session refreshed for user_id=72544 in 37ms
+2026-12-05T02:05:16.122Z INFO  [checkout-web] session refreshed for user_id=93347 in 12ms
+2026-12-05T02:05:27.700Z INFO  [metrics] flushed 294 series to collector in 52ms
+2026-12-05T02:05:40.100Z INFO  [checkout-web] session refreshed for user_id=7419 in 39ms
+2026-12-05T02:05:55.395Z INFO  [checkout-web] session refreshed for user_id=74702 in 6ms
+2026-12-05T02:06:02.729Z INFO  [metrics] flushed 507 series to collector in 30ms
+2026-12-05T02:06:17.865Z DEBUG [orders-api] cache hit key=product:2479 ttl=231s
+2026-12-05T02:06:49.644Z INFO  [redis] 133 keys expired in 26ms
+2026-12-05T02:07:00.068Z INFO  [metrics] flushed 666 series to collector in 42ms
+2026-12-05T02:07:01.078Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:07:05.514Z INFO  [checkout-web] session refreshed for user_id=11895 in 10ms
+2026-12-05T02:07:05.932Z INFO  [checkout-web] session refreshed for user_id=13536 in 35ms
+2026-12-05T02:07:10.050Z INFO  [api-gateway] GET /api/recommendations/4761 200 64ms trace=4d5af2aace1d
+2026-12-05T02:07:39.270Z DEBUG [orders-api] cache hit key=product:1128 ttl=558s
+2026-12-05T02:07:51.821Z INFO  [metrics] flushed 466 series to collector in 36ms
+2026-12-05T02:07:54.509Z INFO  [redis] 388 keys expired in 28ms
+2026-12-05T02:08:10.513Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:08:20.000Z INFO  [deployer] Rolled out inventory-service v2.14.0 (image inventory-service:2.14.0, change: removed FEATURE_FLAGS_URL from configmap inventory-config)
+2026-12-05T02:08:25.389Z INFO  [redis] 217 keys expired in 2ms
+2026-12-05T02:08:31.000Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=5cb2a040aa91d719
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:08:32.000Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=5cb2a040aa91d719
+2026-12-05T02:08:34.737Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:08:41.037Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=2dc85204c2b8d321
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:08:42.037Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=2dc85204c2b8d321
+2026-12-05T02:08:45.218Z INFO  [redis] 234 keys expired in 24ms
+2026-12-05T02:08:51.074Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=8189dfe771909932
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:08:52.074Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=8189dfe771909932
+2026-12-05T02:08:54.515Z INFO  [api-gateway] GET /api/recommendations/5717 200 64ms trace=387fcb98575d
+2026-12-05T02:09:01.111Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=37b88e007f8092ac
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:09:02.111Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=37b88e007f8092ac
+2026-12-05T02:09:02.718Z INFO  [api-gateway] GET /api/catalog/6862 200 7ms trace=62212aa4b5b0
+2026-12-05T02:09:03.516Z INFO  [redis] 95 keys expired in 15ms
+2026-12-05T02:09:08.810Z WARN  [api-gateway] slow request GET /api/catalog/7112 took 1880ms
+2026-12-05T02:09:11.148Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=78552485c2dec4b3
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:09:12.148Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=78552485c2dec4b3
+2026-12-05T02:09:16.812Z INFO  [checkout-web] session refreshed for user_id=42153 in 39ms
+2026-12-05T02:09:17.297Z WARN  [api-gateway] slow request GET /api/cart/672 took 1991ms
+2026-12-05T02:09:21.185Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=72badd27714e7982
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:09:22.185Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=72badd27714e7982
+{"ts": "2026-12-05T02:09:26.452Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "93e3a6a0d443"}
+2026-12-05T02:09:28.225Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:09:29.123Z INFO  [api-gateway] GET /api/search/4182 200 32ms trace=bd625158f02b
+2026-12-05T02:09:31.222Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=faa962647e5edcdc
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:09:32.222Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=faa962647e5edcdc
+2026-12-05T02:09:39.061Z WARN  [api-gateway] slow request GET /api/catalog/4613 took 890ms
+2026-12-05T02:09:41.259Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=f6340d5f067666b2
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:09:42.259Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=f6340d5f067666b2
+2026-12-05T02:09:51.296Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=b060f926131959a5
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:09:52.296Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=b060f926131959a5
+2026-12-05T02:10:00.668Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:10:01.333Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=d5639da1961f37d0
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:10:02.333Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=d5639da1961f37d0
+2026-12-05T02:10:06.771Z INFO  [api-gateway] GET /api/search/599 200 42ms trace=c714159c750d
+2026-12-05T02:10:11.370Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=315f325cb8db902c
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:10:12.370Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=315f325cb8db902c
+2026-12-05T02:10:19.036Z INFO  [redis] 359 keys expired in 20ms
+2026-12-05T02:10:21.407Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=978b04d7744998da
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:10:22.407Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=978b04d7744998da
+2026-12-05T02:10:22.859Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:10:25.475Z DEBUG [orders-api] cache hit key=product:4330 ttl=404s
+2026-12-05T02:10:26.152Z DEBUG [orders-api] cache hit key=product:351 ttl=363s
+2026-12-05T02:10:31.444Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=cafac01e813ce168
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:10:32.444Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=cafac01e813ce168
+2026-12-05T02:10:41.481Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=1a01808ce3915cf5
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:10:42.481Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=1a01808ce3915cf5
+2026-12-05T02:10:46.032Z WARN  [api-gateway] slow request GET /api/recommendations/2347 took 1840ms
+2026-12-05T02:10:50.301Z INFO  [metrics] flushed 673 series to collector in 21ms
+2026-12-05T02:10:51.518Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=b7b3bc009bc791a8
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:10:52.518Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=b7b3bc009bc791a8
+{"ts": "2026-12-05T02:10:54.225Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "a3ee67c32ff9"}
+2026-12-05T02:11:01.555Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=d8eb8ffbac8585de
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:11:01.026Z DEBUG [orders-api] cache hit key=product:2530 ttl=54s
+2026-12-05T02:11:02.555Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=d8eb8ffbac8585de
+2026-12-05T02:11:04.511Z INFO  [redis] 130 keys expired in 26ms
+2026-12-05T02:11:11.592Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=901029cc48de6d6c
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:11:12.592Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=901029cc48de6d6c
+2026-12-05T02:11:13.805Z INFO  [api-gateway] GET /api/users/1158 200 18ms trace=7e5a89ac8055
+2026-12-05T02:11:21.629Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=58b77d5f9f4c1764
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:11:22.629Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=58b77d5f9f4c1764
+2026-12-05T02:11:31.666Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=ec961d867651bff9
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:11:32.666Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=ec961d867651bff9
+2026-12-05T02:11:41.703Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=a7afc836d8e26ab4
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:11:42.703Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=a7afc836d8e26ab4
+2026-12-05T02:11:51.740Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=92d40bee677f9672
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:11:51.967Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:11:52.740Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=92d40bee677f9672
+2026-12-05T02:12:00.169Z INFO  [api-gateway] GET /api/users/862 200 6ms trace=40c5db9e3d49
+2026-12-05T02:12:01.777Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=7069d85eacf5abcc
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:12:02.777Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=7069d85eacf5abcc
+{"ts": "2026-12-05T02:12:03.109Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "90680623560c"}
+2026-12-05T02:12:05.340Z INFO  [checkout-web] session refreshed for user_id=83540 in 16ms
+2026-12-05T02:12:10.169Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:12:11.814Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=2ec608df9271e30c
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:12:11.652Z WARN  [api-gateway] slow request GET /api/orders/1133 took 871ms
+2026-12-05T02:12:12.814Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=2ec608df9271e30c
+2026-12-05T02:12:20.461Z WARN  [api-gateway] slow request GET /api/catalog/7768 took 1526ms
+2026-12-05T02:12:21.851Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=8518e3d5b400f186
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:12:22.851Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=8518e3d5b400f186
+2026-12-05T02:12:31.888Z ERROR [inventory-service] Request processing failed for POST /api/inventory/reserve trace=e97b7ef02f03e44e
+java.lang.NullPointerException: Cannot invoke "String.trim()" because "featureFlagsUrl" is null
+	at com.shop.inventory.flags.FlagClient.<init>(FlagClient.java:41)
+	at com.shop.inventory.StockController.reserve(StockController.java:77)
+2026-12-05T02:12:32.888Z ERROR [api-gateway] upstream inventory-service returned 500 for POST /api/inventory/reserve trace=e97b7ef02f03e44e
+2026-12-05T02:12:54.336Z INFO  [metrics] flushed 574 series to collector in 20ms
+2026-12-05T02:12:58.733Z WARN  [api-gateway] slow request GET /api/catalog/5369 took 1853ms
+2026-12-05T02:13:05.288Z INFO  [redis] 186 keys expired in 3ms
+2026-12-05T02:13:16.387Z DEBUG [orders-api] cache hit key=product:4033 ttl=264s
+2026-12-05T02:13:20.721Z WARN  [api-gateway] slow request GET /api/users/8463 took 1026ms
+2026-12-05T02:13:28.226Z INFO  [redis] 98 keys expired in 23ms
+2026-12-05T02:13:33.044Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:13:33.898Z INFO  [metrics] flushed 687 series to collector in 55ms
+2026-12-05T02:13:37.924Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+{"ts": "2026-12-05T02:13:43.897Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "a9e8a2d5bc17"}
+2026-12-05T02:13:44.833Z DEBUG [orders-api] cache hit key=product:3300 ttl=215s
+2026-12-05T02:14:02.536Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:14:19.443Z WARN  [api-gateway] slow request GET /api/catalog/6358 took 1119ms
+2026-12-05T02:14:46.707Z INFO  [checkout-web] session refreshed for user_id=90606 in 11ms
+2026-12-05T02:15:05.495Z INFO  [checkout-web] session refreshed for user_id=82132 in 10ms
+2026-12-05T02:15:09.942Z INFO  [checkout-web] session refreshed for user_id=94330 in 6ms
+{"ts": "2026-12-05T02:15:13.361Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "be93869dfbb2"}
+2026-12-05T02:15:21.130Z INFO  [redis] 296 keys expired in 6ms
+2026-12-05T02:15:33.897Z INFO  [metrics] flushed 567 series to collector in 27ms
+2026-12-05T02:15:51.702Z INFO  [metrics] flushed 200 series to collector in 42ms
+2026-12-05T02:15:53.079Z INFO  [kubelet] Liveness probe succeeded for pod checkout-web-7b6c5d4e3-k9j8h
+2026-12-05T02:15:55.372Z WARN  [api-gateway] slow request GET /api/recommendations/1281 took 1164ms
+2026-12-05T02:15:55.909Z INFO  [checkout-web] session refreshed for user_id=54862 in 21ms
+2026-12-05T02:16:09.595Z INFO  [metrics] flushed 190 series to collector in 21ms
+2026-12-05T02:16:10.743Z DEBUG [orders-api] cache hit key=product:4063 ttl=562s
+2026-12-05T02:16:18.731Z INFO  [kubelet] Liveness probe succeeded for pod api-gateway-5c7d9b8f4-q8w2e
+2026-12-05T02:16:25.234Z INFO  [metrics] flushed 423 series to collector in 23ms
+2026-12-05T02:16:29.409Z INFO  [metrics] flushed 364 series to collector in 24ms
+2026-12-05T02:16:30.947Z INFO  [metrics] flushed 184 series to collector in 36ms
+2026-12-05T02:16:31.643Z INFO  [redis] 299 keys expired in 16ms
+2026-12-05T02:16:47.269Z INFO  [api-gateway] GET /api/search/4250 200 73ms trace=ad8b762738aa
+2026-12-05T02:16:49.314Z WARN  [api-gateway] slow request GET /api/recommendations/9284 took 1637ms
+2026-12-05T02:17:03.871Z DEBUG [orders-api] cache hit key=product:3185 ttl=319s
+2026-12-05T02:17:06.805Z INFO  [api-gateway] GET /api/catalog/8691 200 4ms trace=1e1036e9a9cd
+{"ts": "2026-12-05T02:17:33.958Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "b62aba5a2aa8"}
+2026-12-05T02:17:39.141Z INFO  [api-gateway] GET /api/search/2823 200 81ms trace=e8ed0e2a8957
+2026-12-05T02:17:44.987Z INFO  [api-gateway] GET /api/catalog/5947 200 21ms trace=0b268df20ee2
+2026-12-05T02:18:12.116Z INFO  [api-gateway] GET /api/orders/2728 200 85ms trace=df7afc958b61
+2026-12-05T02:18:37.517Z INFO  [metrics] flushed 844 series to collector in 50ms
+2026-12-05T02:18:38.473Z INFO  [kubelet] Liveness probe succeeded for pod orders-api-6f8b7c9d5-m3n4p
+2026-12-05T02:18:58.659Z INFO  [checkout-web] session refreshed for user_id=46924 in 10ms
+2026-12-05T02:19:24.058Z WARN  [api-gateway] slow request GET /api/users/9163 took 1756ms
+{"ts": "2026-12-05T02:19:32.778Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "f8a18df5be0f"}
+2026-12-05T02:19:34.344Z DEBUG [orders-api] cache hit key=product:4310 ttl=292s
+2026-12-05T02:19:38.382Z INFO  [metrics] flushed 785 series to collector in 55ms
+2026-12-05T02:19:44.805Z INFO  [api-gateway] GET /api/orders/6214 200 73ms trace=d6e303e7ba0c
+{"ts": "2026-12-05T02:19:49.877Z", "level": "info", "service": "payments-worker", "msg": "processed payment event", "event_id": "24c7500caa56"}

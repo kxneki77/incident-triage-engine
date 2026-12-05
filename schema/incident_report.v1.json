@@ -1,0 +1,869 @@
+{
+  "$defs": {
+    "ChecklistItem": {
+      "additionalProperties": false,
+      "description": "One remediation step. `action` and `command` are copied from the runbook, never written.",
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "citation": {
+          "$ref": "#/$defs/Citation"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Command"
+        },
+        "destructive": {
+          "title": "Destructive",
+          "type": "boolean"
+        },
+        "order": {
+          "title": "Order",
+          "type": "integer"
+        },
+        "rationale": {
+          "title": "Rationale",
+          "type": "string"
+        },
+        "requires_approval": {
+          "title": "Requires Approval",
+          "type": "boolean"
+        },
+        "retrieval": {
+          "$ref": "#/$defs/Retrieval"
+        },
+        "step_id": {
+          "title": "Step Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "order",
+        "step_id",
+        "action",
+        "command",
+        "citation",
+        "destructive",
+        "requires_approval",
+        "rationale",
+        "retrieval"
+      ],
+      "title": "ChecklistItem",
+      "type": "object"
+    },
+    "Citation": {
+      "additionalProperties": false,
+      "description": "Where a step's text and command were copied from, verbatim.",
+      "properties": {
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "line_end": {
+          "title": "Line End",
+          "type": "integer"
+        },
+        "line_start": {
+          "title": "Line Start",
+          "type": "integer"
+        },
+        "section": {
+          "title": "Section",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "section",
+        "line_start",
+        "line_end",
+        "sha256"
+      ],
+      "title": "Citation",
+      "type": "object"
+    },
+    "Escalation": {
+      "additionalProperties": false,
+      "description": "Set when no runbook covers the incident: the tool escalates rather than invents.",
+      "properties": {
+        "owner_hint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Owner Hint"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "required": {
+          "title": "Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "required",
+        "reason",
+        "owner_hint"
+      ],
+      "title": "Escalation",
+      "type": "object"
+    },
+    "Evidence": {
+      "additionalProperties": false,
+      "description": "Log lines that support the root cause, cited by line number.",
+      "properties": {
+        "cluster_id": {
+          "title": "Cluster Id",
+          "type": "string"
+        },
+        "excerpt": {
+          "title": "Excerpt",
+          "type": "string"
+        },
+        "log_lines": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Log Lines",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cluster_id",
+        "log_lines",
+        "excerpt"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "Grounding": {
+      "additionalProperties": false,
+      "description": "Proof of the zero-hallucination guarantee for this report.",
+      "properties": {
+        "all_steps_cited": {
+          "title": "All Steps Cited",
+          "type": "boolean"
+        },
+        "rejected": {
+          "items": {
+            "$ref": "#/$defs/Rejection"
+          },
+          "title": "Rejected",
+          "type": "array"
+        }
+      },
+      "required": [
+        "all_steps_cited",
+        "rejected"
+      ],
+      "title": "Grounding",
+      "type": "object"
+    },
+    "Incident": {
+      "additionalProperties": false,
+      "description": "Headline facts for the on-call engineer and the receiving webhook.",
+      "properties": {
+        "affected_services": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Affected Services",
+          "type": "array"
+        },
+        "severity": {
+          "enum": [
+            "SEV1",
+            "SEV2",
+            "SEV3",
+            "SEV4"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "severity_rule": {
+          "description": "The stated rule that produced the severity.",
+          "title": "Severity Rule",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "action_required",
+            "escalate",
+            "no_incident"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "time_window": {
+          "$ref": "#/$defs/TimeWindow"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "severity",
+        "severity_rule",
+        "status",
+        "affected_services",
+        "time_window"
+      ],
+      "title": "Incident",
+      "type": "object"
+    },
+    "InjectionFlag": {
+      "additionalProperties": false,
+      "description": "A log line or runbook step that looked like an instruction aimed at the AI.",
+      "properties": {
+        "excerpt": {
+          "title": "Excerpt",
+          "type": "string"
+        },
+        "location": {
+          "title": "Location",
+          "type": "string"
+        },
+        "pattern": {
+          "title": "Pattern",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "log",
+            "runbook"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "location",
+        "pattern",
+        "excerpt"
+      ],
+      "title": "InjectionFlag",
+      "type": "object"
+    },
+    "Inputs": {
+      "additionalProperties": false,
+      "description": "Hashes of exactly what was analysed, so a report can be reproduced and audited.",
+      "properties": {
+        "context": {
+          "$ref": "#/$defs/UserContext"
+        },
+        "log_lines": {
+          "title": "Log Lines",
+          "type": "integer"
+        },
+        "logs_sha256": {
+          "title": "Logs Sha256",
+          "type": "string"
+        },
+        "runbook_files": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Runbook Files",
+          "type": "array"
+        },
+        "runbooks_sha256": {
+          "title": "Runbooks Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "logs_sha256",
+        "runbooks_sha256",
+        "log_lines",
+        "runbook_files",
+        "context"
+      ],
+      "title": "Inputs",
+      "type": "object"
+    },
+    "LlmUsage": {
+      "additionalProperties": false,
+      "description": "Token use of the AI call (absent in offline mode).",
+      "properties": {
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "output_tokens": {
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "prompt_tokens": {
+          "title": "Prompt Tokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "model",
+        "prompt_tokens",
+        "output_tokens"
+      ],
+      "title": "LlmUsage",
+      "type": "object"
+    },
+    "NoiseStats": {
+      "additionalProperties": false,
+      "description": "How much background spam was separated from signal.",
+      "properties": {
+        "clusters": {
+          "title": "Clusters",
+          "type": "integer"
+        },
+        "noise_ratio": {
+          "title": "Noise Ratio",
+          "type": "number"
+        },
+        "noise_records_removed": {
+          "title": "Noise Records Removed",
+          "type": "integer"
+        },
+        "records": {
+          "title": "Records",
+          "type": "integer"
+        },
+        "signal_clusters": {
+          "title": "Signal Clusters",
+          "type": "integer"
+        },
+        "total_lines": {
+          "title": "Total Lines",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total_lines",
+        "records",
+        "clusters",
+        "signal_clusters",
+        "noise_records_removed",
+        "noise_ratio"
+      ],
+      "title": "NoiseStats",
+      "type": "object"
+    },
+    "Rejection": {
+      "additionalProperties": false,
+      "description": "Something the AI produced that the grounding guard refused.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "unknown_step_id",
+            "unknown_cluster_id",
+            "ungrounded_command",
+            "duplicate_step"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value",
+        "reason"
+      ],
+      "title": "Rejection",
+      "type": "object"
+    },
+    "Retrieval": {
+      "additionalProperties": false,
+      "description": "Why retrieval surfaced this step: BM25 score and the matched terms.",
+      "properties": {
+        "matched_terms": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Matched Terms",
+          "type": "array"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "score",
+        "matched_terms"
+      ],
+      "title": "Retrieval",
+      "type": "object"
+    },
+    "RootCause": {
+      "additionalProperties": false,
+      "description": "The root-cause finding and the trail of evidence behind it.",
+      "properties": {
+        "cluster_id": {
+          "title": "Cluster Id",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "reasoning_trail": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasoning Trail",
+          "type": "array"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cluster_id",
+        "summary",
+        "evidence",
+        "confidence",
+        "reasoning_trail"
+      ],
+      "title": "RootCause",
+      "type": "object"
+    },
+    "SecurityReport": {
+      "additionalProperties": false,
+      "description": "What was redacted before the AI saw anything, and which inputs were flagged.",
+      "properties": {
+        "injection_flags": {
+          "items": {
+            "$ref": "#/$defs/InjectionFlag"
+          },
+          "title": "Injection Flags",
+          "type": "array"
+        },
+        "redactions": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Redactions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "redactions",
+        "injection_flags"
+      ],
+      "title": "SecurityReport",
+      "type": "object"
+    },
+    "SignalCluster": {
+      "additionalProperties": false,
+      "description": "A group of log lines that share a template, kept because it carries signal.",
+      "properties": {
+        "cluster_id": {
+          "title": "Cluster Id",
+          "type": "string"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "first_seen": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "First Seen"
+        },
+        "last_seen": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Seen"
+        },
+        "level": {
+          "enum": [
+            "DEBUG",
+            "INFO",
+            "WARN",
+            "ERROR",
+            "FATAL",
+            "UNKNOWN"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "log_lines": {
+          "description": "Up to 5 line numbers where it occurs.",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Log Lines",
+          "type": "array"
+        },
+        "sample": {
+          "title": "Sample",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        },
+        "services": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Services",
+          "type": "array"
+        },
+        "stack_trace": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Stack Trace",
+          "type": "array"
+        },
+        "template": {
+          "title": "Template",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cluster_id",
+        "template",
+        "level",
+        "count",
+        "first_seen",
+        "last_seen",
+        "services",
+        "sample",
+        "log_lines",
+        "stack_trace",
+        "score"
+      ],
+      "title": "SignalCluster",
+      "type": "object"
+    },
+    "TimeWindow": {
+      "additionalProperties": false,
+      "description": "First and last timestamp of the incident's signal, taken from the logs.",
+      "properties": {
+        "end": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "End"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Start"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "TimeWindow",
+      "type": "object"
+    },
+    "TimelineEvent": {
+      "additionalProperties": false,
+      "description": "One correlated event in the incident, in log order.",
+      "properties": {
+        "cluster_id": {
+          "title": "Cluster Id",
+          "type": "string"
+        },
+        "event": {
+          "title": "Event",
+          "type": "string"
+        },
+        "level": {
+          "enum": [
+            "DEBUG",
+            "INFO",
+            "WARN",
+            "ERROR",
+            "FATAL",
+            "UNKNOWN"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "log_line": {
+          "title": "Log Line",
+          "type": "integer"
+        },
+        "service": {
+          "title": "Service",
+          "type": "string"
+        },
+        "timestamp": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Timestamp"
+        }
+      },
+      "required": [
+        "timestamp",
+        "cluster_id",
+        "service",
+        "level",
+        "event",
+        "log_line"
+      ],
+      "title": "TimelineEvent",
+      "type": "object"
+    },
+    "UserContext": {
+      "additionalProperties": false,
+      "description": "Optional operator context that changes severity, ordering and approval gates.",
+      "properties": {
+        "affected_service": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Affected Service"
+        },
+        "change_note": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Change Note"
+        },
+        "environment": {
+          "default": "prod",
+          "enum": [
+            "prod",
+            "staging",
+            "dev"
+          ],
+          "title": "Environment",
+          "type": "string"
+        },
+        "window_end": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ISO-8601; later lines ignored.",
+          "title": "Window End"
+        },
+        "window_start": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ISO-8601; earlier lines ignored.",
+          "title": "Window Start"
+        }
+      },
+      "title": "UserContext",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/kxneki77/incident-triage-engine/schema/incident_report.v1.json",
+  "additionalProperties": false,
+  "description": "Incident report schema v1: the contract for API, CLI and webhook consumers.",
+  "properties": {
+    "escalation": {
+      "$ref": "#/$defs/Escalation"
+    },
+    "fallback_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Fallback Reason"
+    },
+    "grounding": {
+      "$ref": "#/$defs/Grounding"
+    },
+    "incident": {
+      "$ref": "#/$defs/Incident"
+    },
+    "inputs": {
+      "$ref": "#/$defs/Inputs"
+    },
+    "llm_usage": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LlmUsage"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "mode": {
+      "enum": [
+        "llm",
+        "offline"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "noise_stats": {
+      "$ref": "#/$defs/NoiseStats"
+    },
+    "remediation_checklist": {
+      "items": {
+        "$ref": "#/$defs/ChecklistItem"
+      },
+      "title": "Remediation Checklist",
+      "type": "array"
+    },
+    "report_id": {
+      "title": "Report Id",
+      "type": "string"
+    },
+    "root_cause": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RootCause"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "security": {
+      "$ref": "#/$defs/SecurityReport"
+    },
+    "signal_clusters": {
+      "items": {
+        "$ref": "#/$defs/SignalCluster"
+      },
+      "title": "Signal Clusters",
+      "type": "array"
+    },
+    "timeline": {
+      "items": {
+        "$ref": "#/$defs/TimelineEvent"
+      },
+      "title": "Timeline",
+      "type": "array"
+    }
+  },
+  "required": [
+    "report_id",
+    "inputs",
+    "mode",
+    "fallback_reason",
+    "incident",
+    "root_cause",
+    "timeline",
+    "signal_clusters",
+    "remediation_checklist",
+    "noise_stats",
+    "grounding",
+    "security",
+    "escalation",
+    "llm_usage"
+  ],
+  "title": "IncidentReport",
+  "type": "object"
+}

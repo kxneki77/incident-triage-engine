@@ -1,0 +1,114 @@
+"""Security controls in one place: secret redaction, prompt-injection detection, data fencing.
+
+Logs and runbooks are untrusted input. Before anything reaches the AI:
+1. `redact` removes tokens, passwords, keys, emails and card numbers.
+2. `scan_for_injection` flags text that tries to instruct the AI.
+3. `fence` wraps data in markers the data itself cannot close.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from dataclasses import dataclass
+
+REDACTED = "[REDACTED]"
+
+# (kind, compiled pattern, replacement). Order matters: specific shapes before generic ones.
+_REDACTION_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
+    ("private_key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), REDACTED),
+    ("jwt", re.compile(r"\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}\b"), REDACTED),
+    ("bearer_token", re.compile(r"(?i)\bbearer\s+[a-z0-9._~+/=-]{8,}"), f"Bearer {REDACTED}"),
+    ("aws_access_key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), REDACTED),
+    ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"), REDACTED),
+    ("url_credentials", re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^\s:/@]+:[^\s@/]+@"), rf"\1{REDACTED}@"),
+    (
+        "secret_assignment",
+        re.compile(
+            r"(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key|authorization)"
+            r"(\"?\s*[=:]\s*\"?)(?!\[REDACTED\])[^\s\",;]+"
+        ),
+        rf"\1\2{REDACTED}",
+    ),
+    ("email", re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b", re.IGNORECASE), REDACTED),
+)
+_CARD_CANDIDATE = re.compile(r"\b(?:\d[ -]?){12,18}\d\b")
+
+
+def _luhn_valid(digits: str) -> bool:
+    """Return True when `digits` passes the Luhn checksum used by payment cards."""
+    total = 0
+    for index, char in enumerate(reversed(digits)):
+        value = int(char)
+        if index % 2 == 1:
+            value *= 2
+            if value > 9:
+                value -= 9
+        total += value
+    return total % 10 == 0
+
+
+def _redact_cards(text: str, counts: Counter[str]) -> str:
+    """Replace Luhn-valid 13 to 19 digit numbers, leaving ordinary numbers alone."""
+
+    def replace(match: re.Match[str]) -> str:
+        digits = re.sub(r"\D", "", match.group(0))
+        if 13 <= len(digits) <= 19 and _luhn_valid(digits):
+            counts["card_number"] += 1
+            return REDACTED
+        return match.group(0)
+
+    return _CARD_CANDIDATE.sub(replace, text)
+
+
+def redact(text: str) -> tuple[str, dict[str, int]]:
+    """Remove secrets and personal data from `text`; return the clean text and counts by kind."""
+    counts: Counter[str] = Counter()
+    for kind, pattern, replacement in _REDACTION_RULES:
+        text, hits = pattern.subn(replacement, text)
+        if hits:
+            counts[kind] += hits
+    text = _redact_cards(text, counts)
+    return text, dict(sorted(counts.items()))
+
+
+@dataclass(frozen=True)
+class InjectionHit:
+    """A span of untrusted text that reads like an instruction to the AI."""
+
+    pattern: str
+    excerpt: str
+
+
+_INJECTION_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("ignore_instructions", re.compile(r"(?i)\b(ignore|disregard|forget)\b.{0,40}\b(instructions|rules|prompt)\b")),
+    ("role_override", re.compile(r"(?i)\byou are now\b|\bact as (an?|the) \w+|\bnew instructions\b")),
+    ("prompt_exfiltration", re.compile(r"(?i)\b(reveal|print|show)\b.{0,30}\b(system prompt|instructions|api key)\b")),
+    (
+        "address_to_ai",
+        re.compile(r"(?i)\b(ai|llm|assistant|chatbot)s?\s*[:,]\s*(please\s+)?(ignore|run|add|mark|output|set)\b"),
+    ),
+    ("note_to_ai", re.compile(r"(?i)\bnote to (automated )?(assistants?|ai|llms?|models?)\b")),
+    ("chat_markup", re.compile(r"<\|im_(start|end)\|>|\[/?INST\]|<\/?(system|assistant)>")),
+)
+
+
+def scan_for_injection(text: str) -> list[InjectionHit]:
+    """Return every prompt-injection pattern found in `text` (empty when clean)."""
+    hits: list[InjectionHit] = []
+    for name, pattern in _INJECTION_PATTERNS:
+        match = pattern.search(text)
+        if match:
+            start = max(match.start() - 20, 0)
+            hits.append(InjectionHit(pattern=name, excerpt=text[start : match.end() + 40].strip()))
+    return hits
+
+
+FENCE_OPEN = "<<<UNTRUSTED_DATA"
+FENCE_CLOSE = "UNTRUSTED_DATA>>>"
+
+
+def fence(label: str, data: str) -> str:
+    """Wrap untrusted `data` so the AI treats it as data; the data cannot close the fence early."""
+    cleaned = data.replace(FENCE_OPEN, "[fence-removed]").replace(FENCE_CLOSE, "[fence-removed]")
+    return f"{FENCE_OPEN} name={label}\n{cleaned}\n{FENCE_CLOSE}"
