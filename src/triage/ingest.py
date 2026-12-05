@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 
 from triage.config import MAX_LOG_BYTES, MAX_LOG_LINES
 from triage.schema import Level
@@ -135,16 +135,30 @@ def _parse_text_line(line: str, line_no: int) -> LogRecord | None:
     )
 
 
+def as_utc(moment: datetime | None) -> datetime | None:
+    """Make a timestamp comparable: naive times are read as UTC, aware ones converted to UTC."""
+    if moment is None:
+        return None
+    return moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
+
+
+def check_limits(text: str) -> int:
+    """Return the line count of `text`; raise `IngestError` above `MAX_LOG_BYTES` or `MAX_LOG_LINES`."""
+    if len(text.encode("utf-8")) > MAX_LOG_BYTES:
+        raise IngestError(f"log input exceeds {MAX_LOG_BYTES} bytes")
+    line_count = len(text.splitlines())
+    if line_count > MAX_LOG_LINES:
+        raise IngestError(f"log input exceeds {MAX_LOG_LINES} lines")
+    return line_count
+
+
 def parse_logs(text: str) -> list[LogRecord]:
     """Parse a log dump into records, keeping stack-trace lines with their event.
 
     Raises `IngestError` when the input exceeds `MAX_LOG_BYTES` or `MAX_LOG_LINES`.
     """
-    if len(text.encode("utf-8")) > MAX_LOG_BYTES:
-        raise IngestError(f"log input exceeds {MAX_LOG_BYTES} bytes")
+    check_limits(text)
     lines = text.splitlines()
-    if len(lines) > MAX_LOG_LINES:
-        raise IngestError(f"log input exceeds {MAX_LOG_LINES} lines")
 
     records: list[LogRecord] = []
     for line_no, line in enumerate(lines, start=1):
