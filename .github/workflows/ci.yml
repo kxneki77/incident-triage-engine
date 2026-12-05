@@ -1,0 +1,49 @@
+# Every push and pull request: lint, types, security scans, tests with a 90% coverage floor,
+# and the offline evaluation. No secrets are needed: every test and the offline eval run without a key.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+
+      - name: Install the locked dependencies
+        run: uv sync --locked
+
+      - name: Lint and format (ruff)
+        run: |
+          uvx ruff@0.17.6 check .
+          uvx ruff@0.17.6 format --check .
+
+      - name: Types (mypy --strict)
+        run: uv run mypy --strict src tests eval
+
+      - name: Security scan (bandit)
+        run: uvx bandit@1.9.4 -r src
+
+      - name: Dependency audit (pip-audit on the locked runtime packages)
+        run: |
+          uv export --no-dev --no-hashes --no-emit-project --format requirements-txt > requirements.txt
+          uvx pip-audit@2.10.1 -r requirements.txt --no-deps --disable-pip
+
+      - name: Tests with coverage
+        run: uv run pytest --cov --cov-fail-under=90
+
+      - name: Offline evaluation (exit 1 if a schema or citation guarantee breaks)
+        run: uv run python -m eval.run_eval --offline

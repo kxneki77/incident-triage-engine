@@ -8,8 +8,8 @@
 - `examples/webhook/`: one signed delivery (headers in `request.http`, exact body bytes in
   `body.json`) signed with a published demo secret, and `verify.py`, the receiver-side check.
 
-The Gemini-mode example is not written here, because it needs a key and is not byte-reproducible:
-    uv run triage --logs samples/db-pool-exhaustion.log --out examples/db-pool-exhaustion.gemini.json
+The Gemini-mode example is not written here: it needs a key and is not byte-reproducible. It is the
+db-pool report saved by the live evaluation run (`uv run python -m eval.run_eval --reports DIR`).
 """
 
 from __future__ import annotations
