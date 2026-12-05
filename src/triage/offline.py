@@ -90,15 +90,7 @@ def _trail(correlation: Correlation, root: Cluster, match: RunbookMatch | None, 
     earliest = correlation.earliest or root
     trail = [f"Earliest signal in the incident chain: {_describe(earliest)}."]
     if root is not earliest:
-        why = (
-            "the first cluster with a stack trace"
-            if root.stack
-            else f"the first cluster of {root.service}, which it names"
-        )
-        trail.append(
-            f"Root cause: {_describe(root)}, {why}. {earliest.cluster_id} "
-            f"[{earliest.service}] has no stack trace and is not a change event, so it is read as a symptom."
-        )
+        trail.append(_root_choice(root, earliest))
     if noted := change_note_service(correlation, context):
         note = (context.change_note or "")[:_NOTE_CHARS]
         corroborated = " and the logs record a change event" if _has_change(correlation) else ""
@@ -109,11 +101,26 @@ def _trail(correlation: Correlation, root: Cluster, match: RunbookMatch | None, 
     if correlation.unlinked:
         herrings = ", ".join(f"{cluster.cluster_id} [{cluster.service}]" for cluster in correlation.unlinked)
         trail.append(f"Set aside as unlinked (red herrings): {herrings}.")
-    if match:
-        trail.append(f"Best runbook: {match.name} (BM25 {match.score:.2f}; matched: {', '.join(match.matched_terms)}).")
-    else:
-        trail.append(f"No runbook step reached the BM25 threshold of {MATCH_THRESHOLD:.1f}.")
+    trail.append(_runbook_choice(match))
     return trail
+
+
+def _root_choice(root: Cluster, earliest: Cluster) -> str:
+    """Why a later cluster, not the earliest one, was chosen as the root cause."""
+    why = (
+        "the first cluster with a stack trace" if root.stack else f"the first cluster of {root.service}, which it names"
+    )
+    return (
+        f"Root cause: {_describe(root)}, {why}. {earliest.cluster_id} "
+        f"[{earliest.service}] has no stack trace and is not a change event, so it is read as a symptom."
+    )
+
+
+def _runbook_choice(match: RunbookMatch | None) -> str:
+    """The best-matching runbook and the terms it matched on, or why none was chosen."""
+    if match:
+        return f"Best runbook: {match.name} (BM25 {match.score:.2f}; matched: {', '.join(match.matched_terms)})."
+    return f"No runbook step reached the BM25 threshold of {MATCH_THRESHOLD:.1f}."
 
 
 def _has_change(correlation: Correlation) -> bool:
