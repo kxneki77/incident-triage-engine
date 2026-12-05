@@ -298,6 +298,12 @@
         "runbooks_sha256": {
           "title": "Runbooks Sha256",
           "type": "string"
+        },
+        "truncated_lines": {
+          "default": 0,
+          "description": "Lines longer than 8192 characters, cut and marked before parsing.",
+          "title": "Truncated Lines",
+          "type": "integer"
         }
       },
       "required": [

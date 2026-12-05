@@ -3,7 +3,8 @@
 Pipeline, one module per step:
  1. size check ............ ingest.check_limits
  2. redact secrets ........ security.redact
- 3. parse ................. ingest.parse_logs
+ 3. cap long lines ........ ingest.cap_line_length (cut and marked past 8192 characters)
+    parse ................. ingest.parse_logs
  4. flag injection in logs  security.scan_for_injection
  5. time window ........... context.apply_time_window
  6. filter noise .......... noise.filter_noise
@@ -36,7 +37,7 @@ from triage.context import (
 )
 from triage.correlate import Correlation, build_timeline, correlate
 from triage.grounding import GroundedOutput, ground
-from triage.ingest import LogRecord, as_utc, check_limits, parse_logs
+from triage.ingest import LogRecord, as_utc, cap_line_length, check_limits, parse_logs
 from triage.noise import Cluster, filter_noise
 from triage.offline import offline_decision
 from triage.retrieval import ScoredStep, best_runbook, candidate_steps, retrieve
@@ -279,8 +280,9 @@ def triage(
     """
     context = context or UserContext()
     total_lines = check_limits(log_text)
-    clean_text, redactions = redact(log_text)
-    parsed = parse_logs(clean_text)
+    clean_text, redactions = redact(log_text)  # before the cut, so no secret is left half-matched
+    capped_text, truncated_lines = cap_line_length(clean_text)
+    parsed = parse_logs(capped_text)
     log_flags = scan_logs(parsed)
     signal, noise_stats = filter_noise(apply_time_window(parsed, context), total_lines, MAX_SIGNAL_CLUSTERS)
     correlation = correlate(signal, context)
@@ -289,6 +291,7 @@ def triage(
         logs_sha256=hashlib.sha256(log_text.encode("utf-8")).hexdigest(),
         runbooks_sha256=index.sha256,
         log_lines=total_lines,
+        truncated_lines=truncated_lines,
         runbook_files=index.files,
         context=context,
     )

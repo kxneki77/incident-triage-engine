@@ -5,6 +5,7 @@
     "logs_sha256": "08e6c46243f7410c0d774a959a7f1ec78f4ae501f2c1d03750e259c2cd349909",
     "runbooks_sha256": "931347ec76a9f2541ba897e77a02ccd1fbe7daf0b2689553fed27a3abeb1990b",
     "log_lines": 250,
+    "truncated_lines": 0,
     "runbook_files": [
       "runbooks/bad-deploy-rollback.md",
       "runbooks/db-connection-pool.md",

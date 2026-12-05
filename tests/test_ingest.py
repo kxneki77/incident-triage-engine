@@ -4,8 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from triage.config import MAX_LOG_LINES
-from triage.ingest import IngestError, normalize_level, parse_logs, parse_timestamp
+from triage.config import MAX_LINE_CHARS, MAX_LOG_LINES
+from triage.ingest import (
+    TRUNCATION_MARKER,
+    IngestError,
+    cap_line_length,
+    normalize_level,
+    parse_logs,
+    parse_timestamp,
+)
 
 
 def test_parses_plain_text_line() -> None:
@@ -95,3 +102,20 @@ def test_line_limit_is_enforced() -> None:
 def test_byte_limit_is_enforced() -> None:
     with pytest.raises(IngestError, match="bytes"):
         parse_logs("x" * (5 * 1024 * 1024 + 1))
+
+
+def test_long_lines_are_cut_marked_and_counted() -> None:
+    long_line = "2026-12-05T02:00:00Z ERROR [api] " + "x" * (MAX_LINE_CHARS * 2)
+    text = f"first\r\n{long_line}\nlast\n"
+    capped, cut = cap_line_length(text)
+    assert cut == 1
+    lines = capped.splitlines()
+    assert lines[0] == "first" and lines[2] == "last"
+    assert lines[1].endswith(TRUNCATION_MARKER) and len(lines[1]) == MAX_LINE_CHARS + len(TRUNCATION_MARKER)
+    assert capped.startswith("first\r\n")
+    assert [record.line_start for record in parse_logs(capped)] == [1, 2, 3]
+
+
+def test_short_input_is_returned_unchanged() -> None:
+    text = "a\n" + "b" * MAX_LINE_CHARS
+    assert cap_line_length(text) == (text, 0)

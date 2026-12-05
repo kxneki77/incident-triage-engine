@@ -102,7 +102,7 @@ Each step is in the [architecture](#architecture) diagram. A few details that ma
 
 ## Assumptions
 
-- Logs are UTF-8 text in English: plain lines, JSON lines or a mix, with ISO-8601 timestamps where present. Limits: 5 MB and 50,000 lines.
+- Logs are UTF-8 text in English: plain lines, JSON lines or a mix, with ISO-8601 timestamps where present. Limits: 5 MB and 50,000 lines. A line over 8,192 characters is cut, marked ` [line truncated]` and counted in `inputs.truncated_lines` (`ingest.cap_line_length`), after secrets are redacted.
 - One upload covers one incident.
 - Runbooks are markdown: optional front matter (`title`, `owner`, `symptoms`), headings as sections, numbered items as steps, and a fenced code block as the step's command.
 - The tool advises and a human runs the commands. It never executes anything.

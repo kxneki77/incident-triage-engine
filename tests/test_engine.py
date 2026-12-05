@@ -290,3 +290,12 @@ def test_incident_title_without_a_space_to_cut_at_is_cut_hard() -> None:
 def test_incident_title_never_carries_a_redacted_secret() -> None:
     report = triage("2026-12-05T02:00:00Z ERROR [orders-api] login failed password=hunter2 for user\n" * 3, RUNBOOK_DIR)
     assert "hunter2" not in report.incident.title and report.incident.title.startswith("orders-api: login failed")
+
+
+def test_a_huge_line_is_truncated_and_counted_in_the_report() -> None:
+    log = (ROOT / "samples" / "oom-memory-leak.log").read_text(encoding="utf-8")
+    huge = "2026-12-05T01:00:00Z INFO [noise] " + "a-" * 500_000 + "\n"
+    report = triage(huge + log, RUNBOOK_DIR)
+    assert report.inputs.truncated_lines == 1
+    assert report.root_cause is not None
+    assert triage(log, RUNBOOK_DIR).inputs.truncated_lines == 0

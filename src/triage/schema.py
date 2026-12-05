@@ -70,6 +70,9 @@ class Inputs(StrictModel):
     logs_sha256: str
     runbooks_sha256: str
     log_lines: int
+    truncated_lines: int = Field(
+        default=0, description="Lines longer than 8192 characters, cut and marked before parsing."
+    )
     runbook_files: list[str]
     context: UserContext
 

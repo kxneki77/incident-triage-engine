@@ -22,7 +22,8 @@ _MASKS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b"), "<ip>"),
     (re.compile(r"\b(?:trace|req|request|span|txn|order|user|session)[_-]?(?:id)?[=:]\s*[\w-]+", re.I), "<id>"),
     (re.compile(r"\b[0-9a-f]{12,}\b", re.I), "<hex>"),
-    (re.compile(r"\b[a-z][\w-]*-[a-z0-9]{8,10}-[a-z0-9]{5}\b"), "<pod>"),
+    # Starts only where a run of name characters starts, with a bounded prefix: linear on `a-a-a-...`.
+    (re.compile(r"(?<![\w-])[a-z][\w-]{0,62}-[a-z0-9]{8,10}-[a-z0-9]{5}\b"), "<pod>"),
     (re.compile(r"\b\d+(?:\.\d+)?(?:ms|s|m|h|kb|mb|gb|b|%)\b", re.I), "<num>"),
     (re.compile(r"\b\d+(?:\.\d+)?\b"), "<num>"),
     (re.compile(r"/[\w.-]*\d[\w.-]*"), "/<path>"),

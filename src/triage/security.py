@@ -23,13 +23,16 @@ from dataclasses import dataclass
 REDACTED = "[REDACTED]"
 
 # (kind, compiled pattern, replacement). Order matters: specific shapes before generic ones.
+# Every pattern runs in linear time on hostile input (a 1 MB line of `a.a.a.` or `a-a-a-`): each
+# one starts at a fixed literal (`://`, `eyJ` after a non-word character, a keyword) or has bounded
+# repeats, so no start position can rescan the rest of the line. Emails are found from their `@`.
 _REDACTION_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
-    ("private_key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), REDACTED),
-    ("jwt", re.compile(r"\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}\b"), REDACTED),
+    ("private_key", re.compile(r"-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----"), REDACTED),
+    ("jwt", re.compile(r"(?<![\w-])eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}\b"), REDACTED),
     ("bearer_token", re.compile(r"(?i)\bbearer\s+[a-z0-9._~+/=-]{8,}"), f"Bearer {REDACTED}"),
     ("aws_access_key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), REDACTED),
     ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b"), REDACTED),
-    ("url_credentials", re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^\s:/@]+:[^\s@/]+@"), rf"\1{REDACTED}@"),
+    ("url_credentials", re.compile(r"://[^\s:/@]{1,256}:[^\s@/]{1,256}@"), f"://{REDACTED}@"),
     (
         "secret_assignment",
         re.compile(
@@ -38,8 +41,12 @@ _REDACTION_RULES: tuple[tuple[str, re.Pattern[str], str], ...] = (
         ),
         rf"\1\2{REDACTED}",
     ),
-    ("email", re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b", re.IGNORECASE), REDACTED),
 )
+# An email is found from its `@` (domain first), then its local part is walked back at most 64
+# characters (the RFC 5321 limit). A pattern that starts at every word boundary is quadratic.
+_EMAIL_DOMAIN = re.compile(r"@[\w-]{1,63}(?:\.[\w-]{1,63}){0,8}\.[a-z]{2,24}\b", re.IGNORECASE)
+_EMAIL_LOCAL_MAX = 64
+_EMAIL_LOCAL_EXTRA = frozenset("._+-")
 _CARD_CANDIDATE = re.compile(r"\b(?:\d[ -]?){12,18}\d\b")
 _CARD_MIN_DIGITS, _CARD_MAX_DIGITS = 13, 19  # card number lengths (ISO/IEC 7812)
 
@@ -55,6 +62,26 @@ def _luhn_valid(digits: str) -> bool:
                 value -= 9
         total += value
     return total % 10 == 0
+
+
+def _redact_emails(text: str, counts: Counter[str]) -> str:
+    """Replace every `local@domain.tld`, scanning from each `@` so the cost stays linear."""
+    pieces: list[str] = []
+    kept_until = 0
+    for match in _EMAIL_DOMAIN.finditer(text):
+        start = at = match.start()
+        floor = max(kept_until, at - _EMAIL_LOCAL_MAX)
+        while start > floor and (text[start - 1].isalnum() or text[start - 1] in _EMAIL_LOCAL_EXTRA):
+            start -= 1
+        if start == at:
+            continue  # no local part: not an email
+        pieces += [text[kept_until:start], REDACTED]
+        kept_until = match.end()
+        counts["email"] += 1
+    if not pieces:
+        return text
+    pieces.append(text[kept_until:])
+    return "".join(pieces)
 
 
 def _redact_cards(text: str, counts: Counter[str]) -> str:
@@ -77,6 +104,7 @@ def redact(text: str) -> tuple[str, dict[str, int]]:
         text, hits = pattern.subn(replacement, text)
         if hits:
             counts[kind] += hits
+    text = _redact_emails(text, counts)
     text = _redact_cards(text, counts)
     return text, dict(sorted(counts.items()))
 

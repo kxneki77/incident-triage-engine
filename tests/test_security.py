@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
+from triage.noise import to_template
 from triage.security import FENCE_CLOSE, RateLimiter, fence, redact, scan_for_injection
 
 
@@ -100,3 +103,29 @@ def test_rate_limiter_forgets_idle_clients(monkeypatch: pytest.MonkeyPatch) -> N
 def test_rate_limiter_needs_a_positive_budget() -> None:
     with pytest.raises(ValueError, match="at least 1"):
         RateLimiter(0)
+
+
+# Inputs that made the old patterns quadratic: every position restarted a scan to the end of the line.
+_ADVERSARIAL_UNITS = ("a.", "a-", "a1-", "eyJa-", "x://a:", "a.a@", "1 ", "abcdefgh-")
+
+
+@pytest.mark.parametrize("unit", _ADVERSARIAL_UNITS)
+def test_redacting_a_one_megabyte_hostile_line_is_linear(unit: str) -> None:
+    line = unit * (1_000_000 // len(unit))
+    for step in (redact, to_template, scan_for_injection):
+        started = time.perf_counter()
+        step(line)
+        assert time.perf_counter() - started < 1.0, step.__name__
+
+
+def test_linear_patterns_still_redact_what_the_old_ones_did() -> None:
+    text = "jane.doe+ops@mail.example.co.uk jdbc:postgresql://svc:p4ss@db:5432/x " + "x." * 100 + "user@example.com"
+    clean, counts = redact(text)
+    assert counts == {"email": 2, "url_credentials": 1}
+    assert "jane" not in clean and "p4ss" not in clean and "user@" not in clean
+    assert "jdbc:postgresql://[REDACTED]@db:5432/x" in clean
+    assert redact("@example.com with no local part")[1] == {}
+
+
+def test_pod_names_are_still_masked() -> None:
+    assert to_template("pod orders-api-7d9f8b6c4-x2k9p restarted") == "pod <pod> restarted"

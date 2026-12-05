@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from triage.config import MAX_LOG_BYTES, MAX_LOG_LINES
+from triage.config import MAX_LINE_CHARS, MAX_LOG_BYTES, MAX_LOG_LINES
 from triage.schema import Level
 
 
@@ -150,6 +150,28 @@ def check_limits(text: str) -> int:
     if line_count > MAX_LOG_LINES:
         raise IngestError(f"log input exceeds {MAX_LOG_LINES} lines")
     return line_count
+
+
+TRUNCATION_MARKER = " [line truncated]"
+
+
+def cap_line_length(text: str, limit: int = MAX_LINE_CHARS) -> tuple[str, int]:
+    """Cut every line longer than `limit` characters and mark the cut; return the text and the count cut.
+
+    A single huge line (a dumped payload, or hostile input) cannot then dominate parsing, noise
+    templates or the prompt. Line numbers are unchanged, so evidence still points at the right line.
+    """
+    if len(text) <= limit:
+        return text, 0
+    lines = text.splitlines(keepends=True)
+    cut = 0
+    for index, line in enumerate(lines):
+        if len(line) > limit:
+            content = line.splitlines()[0]
+            if len(content) > limit:
+                lines[index] = content[:limit] + TRUNCATION_MARKER + line[len(content) :]
+                cut += 1
+    return ("".join(lines), cut) if cut else (text, 0)
 
 
 def parse_logs(text: str) -> list[LogRecord]:
