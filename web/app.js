@@ -367,7 +367,12 @@
     if (!cause) {
       section.append(
         el("h2", { id: "rc-heading", text: "Root cause" }),
-        el("p", { text: "No root cause: the logs carry no incident signal." }),
+        el("p", {
+          text:
+            report.incident.status === "escalate"
+              ? "No root cause: some log lines mention failures in a format the engine does not read. See the escalation."
+              : "No root cause: the logs carry no incident signal.",
+        }),
       );
       return section;
     }

@@ -18,7 +18,7 @@ This is the design record. The [README](../README.md) is the current truth: the 
 | **Noise filtering** | Template mining masks IDs, IPs and numbers so spam collapses into counted clusters; stack traces stay attached to their event; errors, stack traces and change events are kept. | `tests/test_noise.py::test_stress_log_keeps_exactly_the_planted_clusters` (10,000 lines) |
 
 ## Pipeline (`engine.triage`)
-1. **Ingest and redact:** size limits (5 MB, 50,000 lines), secrets redacted, plain text, JSON lines or a mix parsed with line numbers; log lines that read like instructions to an AI are flagged.
+1. **Ingest and redact:** size limits (5 MB, 50,000 lines), secrets redacted, plain text, JSON lines or a mix parsed with line numbers (logfmt, syslog, klog and level-token lines read by a fallback parser; unread lines that mention failures make the report `escalate`, not an all-clear); log lines that read like instructions to an AI are flagged.
 2. **Filter noise:** signal clusters with count, first and last seen, services, a sample and any stack trace; at most 20 go on. An optional time window filters records first.
 3. **Correlate:** clusters are linked by shared trace IDs, a mention of another cluster's service, or the same service within 300 s. The primary chain is the highest-scoring component (×1.5 if it holds the operator's affected service). Unlinked errors are set aside as red herrings.
 4. **Retrieve (RAG):** runbooks are parsed into steps with IDs (`<file>#<section>-<n>`), line ranges and the file's SHA-256. In-house BM25 (k1 1.5, b 0.75, front-matter symptoms boosted) ranks them; each candidate carries its score and matched terms. A runbook step containing an injected instruction is quarantined and never offered to the AI.

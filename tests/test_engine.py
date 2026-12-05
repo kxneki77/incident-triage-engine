@@ -298,3 +298,29 @@ def test_a_huge_line_is_truncated_and_counted_in_the_report() -> None:
     assert report.inputs.truncated_lines == 1
     assert report.root_cause is not None
     assert triage(log, RUNBOOK_DIR).inputs.truncated_lines == 0
+
+
+@pytest.mark.parametrize(
+    "log",
+    [
+        'ts=2026-12-05T02:10:05Z level=error service=orders-api msg="db connection refused"\n',
+        "Dec  5 02:10:05 web-1 orders-api[4242]: ERROR connection refused\n",
+        "E1205 02:10:05.123456    1234 reconciler.go:182] failed to sync pod web-1\n",
+        "[ERROR] payment gateway timed out\nERROR: disk write failed\n",
+    ],
+    ids=["logfmt", "syslog", "klog", "level-token"],
+)
+def test_other_log_formats_are_never_an_all_clear(log: str) -> None:
+    report = triage(log, RUNBOOK_DIR)
+    assert report.incident.status != "no_incident" and report.incident.severity != "SEV4"
+    assert report.signal_clusters
+
+
+def test_unread_lines_with_failure_words_escalate_instead_of_an_all_clear() -> None:
+    log = "2026-12-05 02:10:05 orders-api: connection refused to db-primary\nall quiet\n" * 3
+    report = triage(log, RUNBOOK_DIR)
+    assert report.incident.status == "escalate" and report.incident.severity == "SEV3"
+    assert report.escalation.required and "lines 1, 3, 5" in (report.escalation.reason or "")
+    assert report.root_cause is None and report.remediation_checklist == []
+    quiet = triage("all quiet\nnothing to see\n", RUNBOOK_DIR)
+    assert (quiet.incident.status, quiet.incident.severity) == ("no_incident", "SEV4")

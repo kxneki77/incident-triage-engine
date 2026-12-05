@@ -3,6 +3,11 @@
 Each log event becomes a `LogRecord` with its line numbers, timestamp, level, service,
 trace ID and message. Multi-line stack traces (Java, Python, Go) stay attached to the
 event that raised them instead of being scattered as separate lines.
+
+Lines in other common formats are read by a fallback parser for their level and service:
+logfmt (`level=error service=api msg="..."`), syslog (`host app[42]: ...`), klog
+(`E1205 02:10:05.123456 1 file.go:12] ...`) and lines with a level token (`[ERROR]`, `ERROR:`,
+nginx's `[error]`). A line no parser reads is kept with level UNKNOWN.
 """
 
 from __future__ import annotations
@@ -64,7 +69,22 @@ _LEVELS: dict[str, Level] = {
     "fatal": "FATAL",
     "panic": "FATAL",
     "emerg": "FATAL",
+    "alert": "FATAL",
 }
+# Fallback formats. Each pattern starts at a fixed point or at the start of a run of name
+# characters and has bounded repeats, so it stays linear on hostile lines.
+_LOGFMT_PAIR = re.compile(r'(?<![\w.-])([A-Za-z_][\w.-]{0,39})=("[^"\n]*"|[^\s"]*)')
+_LOGFMT_LEVEL_KEYS = ("level", "lvl", "severity")
+_LOGFMT_META = frozenset({"level", "lvl", "severity", "ts", "time", "timestamp", "msg", "message", "service", "app"})
+_KLOG = re.compile(r"^([IWEF])\d{4} \d{2}:\d{2}:\d{2}(?:\.\d+)?\s+\d+\s+([\w.-]{1,64})\.go:\d+\]\s?(.*)$")
+_KLOG_LEVELS: dict[str, Level] = {"I": "INFO", "W": "WARN", "E": "ERROR", "F": "FATAL"}
+_SYSLOG_TAG = re.compile(r"(?<![\w.-])([A-Za-z][\w.-]{0,63})\[\d{1,10}\]:\s")
+_LEVEL_WORDS = r"trace|debug|info|notice|warn(?:ing)?|err(?:or)?|crit(?:ical)?|fatal|panic|severe|emerg|alert"
+_LEVEL_WORDS_UPPER = r"TRACE|DEBUG|INFO|NOTICE|WARN(?:ING)?|ERR(?:OR)?|CRIT(?:ICAL)?|FATAL|PANIC|SEVERE|EMERG|ALERT"
+# `[error]` in any case, or an upper-case level word followed by `:`, `]`, `|`, a space or the end.
+_LEVEL_TOKEN = re.compile(rf"(?<![\w-])(?:\[(?i:({_LEVEL_WORDS}))\]|({_LEVEL_WORDS_UPPER})(?=[:\]|\s]|$))")
+_LEVEL_TOKEN_SPAN = 120  # a level token counts only near the start of the line, not inside the message
+_ISO_TS = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?")
 
 
 def normalize_level(raw: str) -> Level:
@@ -135,6 +155,54 @@ def _parse_text_line(line: str, line_no: int) -> LogRecord | None:
     )
 
 
+def _parse_logfmt_line(line: str, line_no: int) -> LogRecord | None:
+    """Parse a logfmt line that names its level (`level=error`); None otherwise."""
+    pairs = {key.lower(): value.strip('"') for key, value in _LOGFMT_PAIR.findall(line)}
+    level_raw = next((pairs[key] for key in _LOGFMT_LEVEL_KEYS if key in pairs), None)
+    if level_raw is None:
+        return None
+    ts_text = pairs.get("ts") or pairs.get("time") or pairs.get("timestamp")
+    extra = " ".join(f"{key}={value}" for key, value in pairs.items() if key not in _LOGFMT_META)
+    message = " ".join(part for part in (pairs.get("msg") or pairs.get("message") or "", extra) if part) or line
+    trace = _TRACE_ID.search(line)
+    return LogRecord(
+        line_start=line_no,
+        timestamp=parse_timestamp(ts_text),
+        ts_text=ts_text,
+        level=normalize_level(level_raw),
+        service=pairs.get("service") or pairs.get("app") or "unknown",
+        message=message,
+        trace_id=trace.group(1) if trace else None,
+    )
+
+
+def _parse_fallback_line(line: str, line_no: int) -> LogRecord | None:
+    """Read the level and service of a klog, logfmt, syslog or level-token line; None if none applies."""
+    stripped = line.strip()
+    klog = _KLOG.match(stripped)
+    if klog:
+        letter, source, message = klog.groups()
+        return LogRecord(line_no, None, None, _KLOG_LEVELS[letter], source, message)
+    if "=" in stripped and (record := _parse_logfmt_line(stripped, line_no)):
+        return record
+    tag = _SYSLOG_TAG.search(stripped)
+    token = _LEVEL_TOKEN.search(stripped, 0, _LEVEL_TOKEN_SPAN)
+    if tag is None and token is None:
+        return None
+    ts = _ISO_TS.match(stripped)
+    message_start = max(tag.end() if tag else 0, token.end() if token else 0)
+    trace = _TRACE_ID.search(stripped)
+    return LogRecord(
+        line_start=line_no,
+        timestamp=parse_timestamp(ts.group(0)) if ts else None,
+        ts_text=ts.group(0) if ts else None,
+        level=normalize_level((token.group(1) or token.group(2)) if token else ""),
+        service=tag.group(1) if tag else "unknown",
+        message=stripped[message_start:].lstrip(" :-]") or stripped,
+        trace_id=trace.group(1) if trace else None,
+    )
+
+
 def as_utc(moment: datetime | None) -> datetime | None:
     """Make a timestamp comparable: naive times are read as UTC, aware ones converted to UTC."""
     if moment is None:
@@ -195,6 +263,8 @@ def parse_logs(text: str) -> list[LogRecord]:
             records[-1].line_end = line_no
             continue
         if record is None:
-            record = LogRecord(line_no, None, None, "UNKNOWN", "unknown", line.strip())
+            record = _parse_fallback_line(line, line_no) or LogRecord(
+                line_no, None, None, "UNKNOWN", "unknown", line.strip()
+            )
         records.append(record)
     return records

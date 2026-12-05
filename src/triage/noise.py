@@ -51,6 +51,11 @@ _REPEAT_WEIGHT = 5.0  # repetition counts on a log scale, so spam cannot outweig
 SIGNAL_LEVELS: frozenset[Level] = frozenset({"ERROR", "FATAL"})
 
 
+def mentions_failure(text: str) -> bool:
+    """True when `text` holds a failure word: error, failed, refused, timed out, OOMKilled, panic, ..."""
+    return bool(_FAILURE_WORDS.search(text))
+
+
 def to_template(message: str) -> str:
     """Mask the variable parts of a message so repeated events share one template."""
     for pattern, token in _MASKS:

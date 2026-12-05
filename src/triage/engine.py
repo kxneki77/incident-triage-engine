@@ -38,7 +38,7 @@ from triage.context import (
 from triage.correlate import Correlation, build_timeline, correlate
 from triage.grounding import GroundedOutput, ground
 from triage.ingest import LogRecord, as_utc, cap_line_length, check_limits, parse_logs
-from triage.noise import Cluster, filter_noise
+from triage.noise import Cluster, filter_noise, mentions_failure
 from triage.offline import offline_decision, offline_root
 from triage.retrieval import ScoredStep, best_runbook, candidate_steps, retrieve
 from triage.runbooks import RunbookIndex, load_index
@@ -68,6 +68,7 @@ _STACK_LINES = 20
 _EVIDENCE_LINES = 5
 TITLE_CHARS = 120  # the headline on the page, in the CLI summary and in every webhook
 _FALLBACK_REASON_CHARS = 300
+_UNREAD_LINES_SHOWN = 5  # line numbers listed in an escalation for unread failure lines
 _NO_MATCH_REASON = (
     "No runbook step reached the retrieval threshold for the root signal; escalating instead of inventing a fix."
 )
@@ -186,22 +187,49 @@ def report_id(logs_sha256: str, runbooks_sha256: str, context: UserContext) -> s
 
 
 def _no_incident(
-    inputs: Inputs, noise_stats: NoiseStats, security: SecurityReport, signal: Sequence[Cluster]
+    inputs: Inputs,
+    noise_stats: NoiseStats,
+    security: SecurityReport,
+    signal: Sequence[Cluster],
+    unread_failures: Sequence[LogRecord] = (),
 ) -> IncidentReport:
-    """The report for logs with no signal: SEV4, `no_incident`, nothing to do."""
-    return IncidentReport(
-        report_id=report_id(inputs.logs_sha256, inputs.runbooks_sha256, inputs.context),
-        inputs=inputs,
-        mode="offline",
-        fallback_reason=None,
-        incident=Incident(
+    """The report for logs with no signal: SEV4 `no_incident`, unless unread lines mention failures.
+
+    A line no parser could read (level UNKNOWN) that holds a failure word may be an error in a
+    format the engine does not know, so the report escalates to a human instead of an all-clear.
+    """
+    if unread_failures:
+        lines = [record.line_start for record in unread_failures]
+        incident = Incident(
+            title=incident_title("unknown", unread_failures[0].message, "", TITLE_CHARS),
+            severity="SEV3",
+            severity_rule=f"SEV3: no parsed signal, but {len(lines)} unread log line(s) mention failures",
+            status="escalate",
+            affected_services=[],
+            time_window=TimeWindow(start=None, end=None),
+        )
+        reason = (
+            f"{len(lines)} log line(s) in a format the engine does not read mention failures (lines "
+            f"{', '.join(map(str, lines[:_UNREAD_LINES_SHOWN]))}{' ...' if len(lines) > _UNREAD_LINES_SHOWN else ''}). "
+            "A human must read them; no root cause or runbook was chosen."
+        )
+        escalation = Escalation(required=True, reason=reason, owner_hint=None)
+    else:
+        incident = Incident(
             title="No incident signal found",
             severity="SEV4",
             severity_rule="SEV4: no signal clusters in the logs",
             status="no_incident",
             affected_services=[],
             time_window=TimeWindow(start=None, end=None),
-        ),
+        )
+        escalation = build_escalation("no_incident", None, None, "")
+    return IncidentReport(
+        report_id=report_id(inputs.logs_sha256, inputs.runbooks_sha256, inputs.context),
+        inputs=inputs,
+        mode="offline",
+        fallback_reason=None,
+        incident=incident,
         root_cause=None,
         timeline=[],
         signal_clusters=[to_signal_cluster(cluster) for cluster in signal],
@@ -209,7 +237,7 @@ def _no_incident(
         noise_stats=noise_stats,
         grounding=Grounding(all_steps_cited=True, rejected=[]),
         security=security,
-        escalation=build_escalation("no_incident", None, None, ""),
+        escalation=escalation,
         llm_usage=None,
     )
 
@@ -298,7 +326,8 @@ def triage(
     security = SecurityReport(redactions=redactions, injection_flags=[*log_flags, *index.injection_flags])
     offline_root_cluster = offline_root(correlation)
     if offline_root_cluster is None:
-        return _no_incident(inputs, noise_stats, security, signal)
+        unread = [record for record in parsed if record.level == "UNKNOWN" and mentions_failure(record.message)]
+        return _no_incident(inputs, noise_stats, security, signal, unread)
 
     root_scores = retrieve(index, offline_root_cluster)
     offline = offline_decision(correlation, root_scores)

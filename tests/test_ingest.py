@@ -119,3 +119,41 @@ def test_long_lines_are_cut_marked_and_counted() -> None:
 def test_short_input_is_returned_unchanged() -> None:
     text = "a\n" + "b" * MAX_LINE_CHARS
     assert cap_line_length(text) == (text, 0)
+
+
+@pytest.mark.parametrize(
+    ("line", "level", "service", "message"),
+    [
+        (
+            'ts=2026-12-05T02:10:05Z level=error service=orders-api msg="db pool exhausted" err="connection refused"',
+            "ERROR",
+            "orders-api",
+            "db pool exhausted err=connection refused",
+        ),
+        (
+            "Dec  5 02:10:05 web-1 orders-api[4242]: ERROR connection refused",
+            "ERROR",
+            "orders-api",
+            "connection refused",
+        ),
+        (
+            "E1205 02:10:05.123456    1234 reconciler.go:182] failed to sync pod web-1",
+            "ERROR",
+            "reconciler",
+            "failed to sync pod web-1",
+        ),
+        ("[ERROR] payment gateway timed out", "ERROR", "unknown", "payment gateway timed out"),
+        ("ERROR: disk write failed", "ERROR", "unknown", "disk write failed"),
+        ("2026/12/05 02:10:05 [crit] 12#0: upstream failed", "FATAL", "unknown", "12#0: upstream failed"),
+    ],
+    ids=["logfmt", "syslog", "klog", "bracket-level", "colon-level", "nginx"],
+)
+def test_fallback_parser_reads_level_and_service(line: str, level: str, service: str, message: str) -> None:
+    (record,) = parse_logs(line)
+    assert (record.level, record.service, record.message) == (level, service, message)
+
+
+def test_logfmt_timestamp_and_unknown_lines() -> None:
+    first, second = parse_logs("time=2026-12-05T02:10:05Z lvl=warn msg=slow\njust words, error-free")
+    assert (first.level, first.ts_text, first.timestamp is not None) == ("WARN", "2026-12-05T02:10:05Z", True)
+    assert (second.level, second.service) == ("UNKNOWN", "unknown")

@@ -10,7 +10,7 @@ Every phrase of the challenge, the code that does it and the test that proves it
 
 | Challenge phrase | Where it is done | Proof |
 |---|---|---|
-| *ingests raw, noisy system logs* | `ingest.parse_logs` reads plain text, JSON lines or a mix, and keeps multi-line stack traces with their event; `ingest.check_limits` caps size | `tests/test_ingest.py::test_mixed_input_keeps_line_numbers`, `tests/test_ingest.py::test_java_stack_trace_stays_with_its_event` |
+| *ingests raw, noisy system logs* | `ingest.parse_logs` reads plain text, JSON lines or a mix, and keeps multi-line stack traces with their event; a fallback parser reads the level and service of logfmt, syslog, klog and `[ERROR]`/`ERROR:` lines; unread lines that mention failures escalate instead of an all-clear; `ingest.check_limits` caps size | `tests/test_ingest.py::test_mixed_input_keeps_line_numbers`, `tests/test_ingest.py::test_java_stack_trace_stays_with_its_event`, `tests/test_ingest.py::test_fallback_parser_reads_level_and_service`, `tests/test_engine.py::test_unread_lines_with_failure_words_escalate_instead_of_an_all_clear` |
 | *alongside a repository of markdown runbooks* | `runbooks.parse_runbook` splits each file into steps with IDs, line ranges and the file's SHA-256; `runbooks.load_index` caches the index | `tests/test_runbooks.py::test_step_ids_and_ranges_follow_the_markdown` |
 | *structured prompting* | `src/triage/prompts/triage_v1.md` (versioned system prompt); `llm.build_prompt` fences logs and runbooks as untrusted data; `llm.decision_schema` gives Gemini a JSON schema whose `enum` lists hold only the IDs it was shown | `tests/test_llm.py::test_schema_enums_hold_exactly_the_ids_shown`, `tests/test_llm.py::test_request_config_is_versioned_and_asks_for_json_only` |
 | *RAG* | `retrieval.Bm25` (k1 1.5, b 0.75, front-matter symptoms boosted), `retrieval.retrieve`, `retrieval.candidate_steps`; each step carries its score and matched terms | `tests/test_retrieval.py::test_each_root_signal_retrieves_its_runbook_with_matched_terms` |
@@ -108,7 +108,7 @@ Each step is in the [architecture](#architecture) diagram. A few details that ma
 
 ## Assumptions
 
-- Logs are UTF-8 text in English: plain lines, JSON lines or a mix, with ISO-8601 timestamps where present. Limits: 5 MB and 50,000 lines. A line over 8,192 characters is cut, marked ` [line truncated]` and counted in `inputs.truncated_lines` (`ingest.cap_line_length`), after secrets are redacted.
+- Logs are UTF-8 text in English: plain `timestamp LEVEL [service] message` lines, JSON lines or a mix, with ISO-8601 timestamps where present. Logfmt (`level=error service=...`), syslog (`app[pid]:`), klog (`E1205 ...`) and lines with a level token (`[ERROR]`, `ERROR:`, nginx `[error]`) are read for their level and service. A line no parser reads is kept as UNKNOWN; if such lines mention failures and nothing else is signal, the report is `escalate` (SEV3), never a SEV4 all-clear. Limits: 5 MB and 50,000 lines. A line over 8,192 characters is cut, marked ` [line truncated]` and counted in `inputs.truncated_lines` (`ingest.cap_line_length`), after secrets are redacted.
 - One upload covers one incident.
 - Runbooks are markdown: optional front matter (`title`, `owner`, `symptoms`), headings as sections, numbered items as steps, and a fenced code block as the step's command.
 - The tool advises and a human runs the commands. It never executes anything.
